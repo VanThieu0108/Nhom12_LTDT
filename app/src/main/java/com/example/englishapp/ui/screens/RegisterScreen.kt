@@ -7,7 +7,7 @@ import com.example.englishapp.ui.UiKit
 
 fun RegisterScreen(
     context: Context,
-    register: (String, String, String) -> String?,
+    register: (String, String, String, (String?) -> Unit) -> Unit,
     navigate: (String) -> Unit
 ): View {
     val page = UiKit.column(context, 13).apply {
@@ -27,9 +27,11 @@ fun RegisterScreen(
         val error = UiKit.text(context, "", 12, 0xFFCE4848.toInt())
         addView(error)
         addView(UiKit.button(context, "Create Account  ✨", UiKit.GOLD) {
-            val result = register(name.text.toString(), pin.text.toString(), confirm.text.toString())
-            error.text = result.orEmpty()
-            if (result == null) navigate("home")
+            error.text = "Đang tạo tài khoản..."
+            register(name.text.toString(), pin.text.toString(), confirm.text.toString()) { result ->
+                error.text = result.orEmpty()
+                if (result == null) navigate("home")
+            }
         })
         addView(UiKit.text(context, "Already an explorer?  Log in", 14, UiKit.PURPLE, true, Gravity.CENTER).apply {
             isClickable = true

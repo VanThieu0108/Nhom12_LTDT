@@ -8,7 +8,7 @@ import com.example.englishapp.ui.UiKit
 
 fun LoginScreen(
     context: Context,
-    login: (String, String) -> String?,
+    login: (String, String, (String?) -> Unit) -> Unit,
     navigate: (String) -> Unit
 ): View {
     val page = UiKit.column(context, 13).apply {
@@ -33,9 +33,11 @@ fun LoginScreen(
         val error = UiKit.text(context, "", 12, 0xFFCE4848.toInt())
         addView(error)
         addView(UiKit.button(context, "Start Adventure!  🚀", UiKit.GOLD) {
-            val result = login(name.text.toString(), pin.text.toString())
-            error.text = result.orEmpty()
-            if (result == null) navigate("home")
+            error.text = "Đang đăng nhập..."
+            login(name.text.toString(), pin.text.toString()) { result ->
+                error.text = result.orEmpty()
+                if (result == null) navigate("home")
+            }
         })
         addView(UiKit.button(context, "Explore as Guest", 0xFFE7F4FE.toInt(), UiKit.BLUE) {
             navigate("home")

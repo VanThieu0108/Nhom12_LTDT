@@ -165,15 +165,17 @@ class AppNavigation(private val activity: AppCompatActivity) {
             }
         }
         return when (route) {
-            ROUTE_LOGIN -> com.example.englishapp.ui.screens.LoginScreen(activity, { name, pin ->
-                val error = authViewModel.login(activity, name, pin)
-                if (error == null) mainViewModel.updateExplorerName(name)
-                error
+            ROUTE_LOGIN -> com.example.englishapp.ui.screens.LoginScreen(activity, { name, pin, callback ->
+                authViewModel.login(activity, name, pin) { error ->
+                    if (error == null) mainViewModel.updateExplorerName(name)
+                    callback(error)
+                }
             }, navigate)
-            ROUTE_REGISTER -> com.example.englishapp.ui.screens.RegisterScreen(activity, { name, pin, confirm ->
-                val error = authViewModel.register(activity, name, pin, confirm)
-                if (error == null) mainViewModel.updateExplorerName(name)
-                error
+            ROUTE_REGISTER -> com.example.englishapp.ui.screens.RegisterScreen(activity, { name, pin, confirm, callback ->
+                authViewModel.register(activity, name, pin, confirm) { error ->
+                    if (error == null) mainViewModel.updateExplorerName(name)
+                    callback(error)
+                }
             }, navigate)
             ROUTE_LISTENING -> com.example.englishapp.ui.screens.ListeningGameScreen(activity, mainViewModel, navigate)
             ROUTE_HOME -> com.example.englishapp.ui.screens.HomeScreen(activity, mainViewModel, navigate)
