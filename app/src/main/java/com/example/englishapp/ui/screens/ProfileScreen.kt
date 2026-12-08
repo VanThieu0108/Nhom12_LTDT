@@ -1,44 +1,76 @@
 package com.example.englishapp.ui.screens
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
 fun ProfileScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
-    val page = UiKit.column(context, 12).apply {
-        setPadding(UiKit.dp(context, 16), UiKit.dp(context, 14), UiKit.dp(context, 16), UiKit.dp(context, 18))
+    val padH = UiKit.dimen(context, R.dimen.space_lg)
+    val page = UiKit.column(context, 14).apply {
+        setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
     }
-    page.addView(UiKit.row(context, 6).apply {
+
+    page.addView(UiKit.row(context, 8).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(UiKit.text(context, "Profile & Stats", 26, UiKit.INK, true), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(UiKit.text(context, "⚙️", 22).apply {
-            isClickable = true
-            setOnClickListener { navigate("login") }
-        })
+        addView(
+            UiKit.text(context, "Profile & Stats", 24, UiKit.textPrimary(context), true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        addView(
+            UiKit.button(context, "⚙️", UiKit.surfaceCard(context), UiKit.textPrimary(context)) {
+                navigate("login")
+            }.apply {
+                textSize = 16f
+                setPadding(UiKit.dp(context, 10), UiKit.dp(context, 8), UiKit.dp(context, 10), UiKit.dp(context, 8))
+            }
+        )
     })
+
     page.addView(UiKit.row(context, 12).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(UiKit.dp(context, 15), UiKit.dp(context, 16), UiKit.dp(context, 15), UiKit.dp(context, 16))
-        UiKit.gradient(this, intArrayOf(0xFFFFBC54.toInt(), 0xFFFF8B4F.toInt()), 24)
-        addView(UiKit.text(context, "🧑🏻‍🚀", 41, gravity = Gravity.CENTER).apply {
-            UiKit.background(this, UiKit.WHITE, 18)
-            setPadding(UiKit.dp(context, 8), UiKit.dp(context, 6), UiKit.dp(context, 8), UiKit.dp(context, 6))
+        setPadding(UiKit.dp(context, 16), UiKit.dp(context, 16), UiKit.dp(context, 16), UiKit.dp(context, 16))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(UiKit.color(context, R.color.brand_gold), UiKit.color(context, R.color.zone_orange))
+        ).apply {
+            cornerRadius = UiKit.dimen(context, R.dimen.radius_xl).toFloat()
+            setStroke(UiKit.dimen(context, R.dimen.stroke_thin), 0x33FFFFFF)
+        }
+        elevation = UiKit.dimen(context, R.dimen.elevation_hero).toFloat()
+        UiKit.applySoftShadow(this, 0x33FF8B42)
+
+        addView(UiKit.text(context, "🧑🏻‍🚀", 38, gravity = Gravity.CENTER).apply {
+            UiKit.background(this, Color.WHITE, 20)
+            val avatarSize = UiKit.dp(context, 64)
+            layoutParams = LinearLayout.LayoutParams(avatarSize, avatarSize)
         })
         addView(UiKit.column(context, 4).apply {
-            addView(UiKit.text(context, viewModel.user.explorerName, 19, UiKit.WHITE, true))
-            addView(UiKit.text(context, "🥈 Silver Rank  •  Level ${viewModel.user.level}", 13, UiKit.WHITE, true))
-            addView(UiKit.text(context, "✨ +10% Gold from matches", 11, 0xFFFFF4D8.toInt()))
+            addView(UiKit.text(context, viewModel.user.explorerName, 20, Color.WHITE, true))
+            addView(UiKit.text(context, "🥈 Silver Rank  •  Level ${viewModel.user.level}", 13, Color.WHITE, true))
+            addView(UiKit.pill(context, "✨ +10% Gold from matches", 0x33FFFFFF, Color.WHITE).apply {
+                textSize = 11f
+                setPadding(UiKit.dp(context, 10), UiKit.dp(context, 4), UiKit.dp(context, 10), UiKit.dp(context, 4))
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+    })
+
+    page.addView(UiKit.card(context, padding = 14).apply {
+        val xpProgress = ((viewModel.user.experience % 100) / 100f).coerceAtLeast(0.25f)
+        addView(UiKit.row(context, 8).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(UiKit.text(context, "Level ${viewModel.user.level} Progress", 13, UiKit.textPrimary(context), true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(UiKit.text(context, "${viewModel.user.experience} XP", 12, UiKit.color(context, R.color.zone_green_text), true))
         })
+        addView(UiKit.progressBar(context, xpProgress, UiKit.color(context, R.color.zone_green)))
     })
-    page.addView(UiKit.column(context, 5).apply {
-        UiKit.background(this, 0xFFE0EAF1.toInt(), 20)
-        setPadding(UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4))
-        addView(View(context).apply { UiKit.background(this, UiKit.GREEN, 20) }, LinearLayout.LayoutParams(UiKit.dp(context, 85), UiKit.dp(context, 9)))
-    })
-    page.addView(UiKit.text(context, "My Learning Journey", 19, UiKit.INK, true))
+
+    page.addView(UiKit.text(context, "My Learning Journey", 18, UiKit.textPrimary(context), true))
     val stats = listOf(
         Triple("📚", "Words Learned", viewModel.user.wordsLearned.toString()),
         Triple("🎯", "Perfect Scores", viewModel.user.perfectScores.toString()),
@@ -46,16 +78,27 @@ fun ProfileScreen(context: Context, viewModel: MainViewModel, navigate: (String)
         Triple("🪙", "Gold Earned", viewModel.user.coins.toString())
     )
     stats.chunked(2).forEach { pair ->
-        page.addView(UiKit.row(context, 9).apply {
+        page.addView(UiKit.row(context, 10).apply {
             pair.forEach { stat ->
-                addView(UiKit.card(context, UiKit.WHITE, 11).apply {
+                addView(UiKit.card(context, padding = 14).apply {
                     addView(UiKit.text(context, stat.first, 26))
-                    addView(UiKit.text(context, stat.third, 20, UiKit.INK, true))
-                    addView(UiKit.text(context, stat.second, 12, UiKit.MUTED))
-                }, LinearLayout.LayoutParams(0, UiKit.dp(context, 105), 1f))
+                    addView(UiKit.text(context, stat.third, 20, UiKit.textPrimary(context), true))
+                    addView(UiKit.text(context, stat.second, 12, UiKit.textSecondary(context)))
+                }, LinearLayout.LayoutParams(0, UiKit.dp(context, 110), 1f))
             }
         })
     }
-    page.addView(UiKit.button(context, "Account & Sign Out", 0xFFE7F1F8.toInt()) { navigate("login") })
+
+    page.addView(
+        UiKit.button(
+            context,
+            "Account & Sign Out",
+            UiKit.color(context, R.color.status_error_bg),
+            UiKit.color(context, R.color.status_error_text)
+        ) {
+            navigate("login")
+        }
+    )
+
     return UiKit.scrollContent(context, page)
 }

@@ -2,78 +2,91 @@ package com.example.englishapp.ui.screens
 
 import android.animation.ObjectAnimator
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
 fun MinigameMatchScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
     viewModel.ensureMatchStageLoaded()
+    val padH = UiKit.dimen(context, R.dimen.space_lg)
     val page = UiKit.column(context, 12).apply {
-        setPadding(UiKit.dp(context, 16), UiKit.dp(context, 12), UiKit.dp(context, 16), UiKit.dp(context, 20))
+        setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
     }
 
-    page.addView(UiKit.row(context, 10).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(UiKit.button(context, "Levels", UiKit.WHITE, UiKit.PURPLE) { navigate("match-levels") })
-        addView(
-            UiKit.text(context, "⭐ ${viewModel.score}", 15, UiKit.GOLD, true, Gravity.END or Gravity.CENTER_VERTICAL),
-            LinearLayout.LayoutParams(0, -2, 1f)
-        )
-    })
-    page.addView(UiKit.row(context, 8).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(UiKit.column(context, 2).apply {
-            addView(UiKit.text(context, "Word Match", 23, UiKit.INK, true))
-            addView(UiKit.text(context, "Connect all 8 English–Vietnamese pairs", 12, UiKit.MUTED))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(UiKit.pill(
+    page.addView(
+        UiKit.topBar(
             context,
-            "LEVEL ${viewModel.matchGameLevel} / ${MainViewModel.MATCH_LEVEL_COUNT}",
-            0xFFEDE7FF.toInt(),
-            UiKit.PURPLE
-        ))
+            "Word Match",
+            "‹ Levels",
+            { navigate("match-levels") },
+            UiKit.pill(
+                context,
+                "⭐ ${viewModel.score}",
+                UiKit.color(context, R.color.brand_gold_soft),
+                UiKit.color(context, R.color.status_warning_text)
+            )
+        )
+    )
+
+    page.addView(UiKit.card(context, padding = 14).apply {
+        addView(UiKit.row(context, 8).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                UiKit.text(
+                    context,
+                    "${viewModel.matchedWords.size} / ${MainViewModel.MATCH_PAIR_COUNT} pairs matched",
+                    14,
+                    UiKit.textPrimary(context),
+                    true
+                ),
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            addView(
+                UiKit.pill(
+                    context,
+                    "LEVEL ${viewModel.matchGameLevel} / ${MainViewModel.MATCH_LEVEL_COUNT}",
+                    UiKit.color(context, R.color.zone_purple_soft),
+                    UiKit.color(context, R.color.zone_purple_text)
+                )
+            )
+        })
+        addView(
+            UiKit.progressBar(
+                context,
+                viewModel.matchedWords.size.toFloat() / MainViewModel.MATCH_PAIR_COUNT,
+                UiKit.color(context, R.color.zone_green)
+            )
+        )
+        addView(UiKit.text(context, "Connect all 8 English–Vietnamese pairs", 12, UiKit.textSecondary(context)))
     })
-    page.addView(LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        UiKit.background(this, 0xFFE1EAF1.toInt(), 10)
-        addView(View(context).apply { UiKit.background(this, UiKit.GREEN, 10) },
-            LinearLayout.LayoutParams(0, UiKit.dp(context, 8), viewModel.matchGameLevel.toFloat()))
-        addView(View(context), LinearLayout.LayoutParams(
-            0,
-            UiKit.dp(context, 8),
-            (MainViewModel.MATCH_LEVEL_COUNT - viewModel.matchGameLevel).toFloat().coerceAtLeast(0.01f)
-        ))
-    }, LinearLayout.LayoutParams(-1, UiKit.dp(context, 8)))
-    page.addView(UiKit.text(
-        context,
-        "${viewModel.matchedWords.size} / ${MainViewModel.MATCH_PAIR_COUNT} pairs matched",
-        13,
-        UiKit.MUTED,
-        true,
-        Gravity.CENTER
-    ))
 
     when {
         viewModel.isMatchLoading -> {
-            page.addView(UiKit.card(context, UiKit.WHITE, 24).apply {
+            page.addView(UiKit.card(context, padding = 24).apply {
                 gravity = Gravity.CENTER
                 addView(UiKit.text(context, "✨", 38, gravity = Gravity.CENTER))
-                addView(UiKit.text(context, "Loading 8 word pairs...", 16, UiKit.MUTED, true, Gravity.CENTER))
+                addView(UiKit.text(context, "Loading 8 word pairs...", 16, UiKit.textSecondary(context), true, Gravity.CENTER))
             }, LinearLayout.LayoutParams(-1, UiKit.dp(context, 230)))
         }
 
         viewModel.matchPairs.size == MainViewModel.MATCH_PAIR_COUNT -> addMatchBoard(context, page, viewModel, navigate)
 
         else -> {
-            page.addView(UiKit.card(context, UiKit.WHITE, 20).apply {
+            page.addView(UiKit.card(context, padding = 20).apply {
                 gravity = Gravity.CENTER
-                addView(UiKit.text(context, "We couldn't load this level.", 16, UiKit.INK, true, Gravity.CENTER))
-                addView(UiKit.text(context, viewModel.vocabularyMessage, 12, UiKit.MUTED, gravity = Gravity.CENTER))
-                addView(UiKit.button(context, "Try again", UiKit.GOLD) {
+                addView(UiKit.text(context, "We couldn't load this level.", 16, UiKit.textPrimary(context), true, Gravity.CENTER))
+                addView(UiKit.text(context, viewModel.vocabularyMessage, 12, UiKit.textSecondary(context), gravity = Gravity.CENTER))
+                addView(UiKit.gradientButton(
+                    context,
+                    "Try again",
+                    UiKit.color(context, R.color.brand_gold),
+                    UiKit.color(context, R.color.brand_gold_end),
+                    UiKit.color(context, R.color.on_brand_gold)
+                ) {
                     viewModel.loadMatchStage()
                     navigate("match")
                 })
@@ -82,30 +95,38 @@ fun MinigameMatchScreen(context: Context, viewModel: MainViewModel, navigate: (S
     }
 
     if (viewModel.feedback.isNotBlank()) {
-        page.addView(UiKit.text(
-            context,
-            viewModel.feedback,
-            14,
-            if (viewModel.matchWrongSelections.isNotEmpty()) 0xFFE44855.toInt() else UiKit.GREEN,
-            true,
-            Gravity.CENTER
-        ))
+        val isWrong = viewModel.matchWrongSelections.isNotEmpty()
+        page.addView(
+            UiKit.pill(
+                context,
+                viewModel.feedback,
+                if (isWrong) UiKit.color(context, R.color.status_error_bg) else UiKit.color(context, R.color.status_success_bg),
+                if (isWrong) UiKit.color(context, R.color.status_error_text) else UiKit.color(context, R.color.status_success_text)
+            )
+        )
     }
-    page.addView(UiKit.text(context, viewModel.vocabularyMessage, 11, UiKit.MUTED, gravity = Gravity.CENTER))
+    page.addView(UiKit.text(context, viewModel.vocabularyMessage, 11, UiKit.textMuted(context), gravity = Gravity.CENTER))
 
     if (viewModel.matchStagePassed) {
-        page.addView(UiKit.card(context, 0xFFE8F7EF.toInt(), 14).apply {
+        page.addView(UiKit.card(context, UiKit.color(context, R.color.status_success_bg), 18).apply {
             gravity = Gravity.CENTER
-            addView(UiKit.text(context, "🎉", 34, gravity = Gravity.CENTER))
-            addView(UiKit.text(context, "Amazing! All 8 pairs matched!", 17, UiKit.GREEN, true, Gravity.CENTER))
-            addView(UiKit.text(context, "You earned 80 stars!", 13, UiKit.MUTED, gravity = Gravity.CENTER))
+            addView(UiKit.text(context, "🎉", 36, gravity = Gravity.CENTER))
+            addView(UiKit.text(context, "Amazing! All 8 pairs matched!", 17, UiKit.color(context, R.color.status_success_text), true, Gravity.CENTER))
+            addView(UiKit.text(context, "You earned 80 stars!", 13, UiKit.textSecondary(context), gravity = Gravity.CENTER))
         })
-        page.addView(UiKit.button(
+        page.addView(UiKit.gradientButton(
             context,
             if (viewModel.matchGameLevel < MainViewModel.MATCH_LEVEL_COUNT) "Choose next level  →" else "🎊  All 50 levels complete!",
-            UiKit.GOLD
+            UiKit.color(context, R.color.brand_gold),
+            UiKit.color(context, R.color.brand_gold_end),
+            UiKit.color(context, R.color.on_brand_gold)
         ) { navigate("match-levels") })
-        page.addView(UiKit.button(context, "Replay this level", UiKit.WHITE, UiKit.PURPLE) {
+        page.addView(UiKit.button(
+            context,
+            "Replay this level",
+            UiKit.color(context, R.color.zone_purple_soft),
+            UiKit.color(context, R.color.zone_purple_text)
+        ) {
             viewModel.replayMatchStage()
             navigate("match")
         })
@@ -120,9 +141,15 @@ private fun addMatchBoard(
     navigate: (String) -> Unit
 ) {
     page.addView(UiKit.row(context, 6).apply {
-        addView(UiKit.pill(context, "🇬🇧 ENGLISH", 0xFFDDF2FF.toInt(), UiKit.BLUE), LinearLayout.LayoutParams(0, -2, 1f))
+        addView(
+            UiKit.pill(context, "🇬🇧 ENGLISH", UiKit.color(context, R.color.zone_blue_soft), UiKit.color(context, R.color.zone_blue_text)),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
         addView(View(context), LinearLayout.LayoutParams(UiKit.dp(context, MatchConnectorView.CENTER_GAP_DP), 1))
-        addView(UiKit.pill(context, "🇻🇳 MEANING", 0xFFFFEBD8.toInt(), UiKit.ORANGE), LinearLayout.LayoutParams(0, -2, 1f))
+        addView(
+            UiKit.pill(context, "🇻🇳 MEANING", UiKit.color(context, R.color.zone_orange_soft), UiKit.color(context, R.color.zone_orange_text)),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
     })
 
     val boardHeight = UiKit.dp(
@@ -139,6 +166,14 @@ private fun addMatchBoard(
         ),
         FrameLayout.LayoutParams(-1, -1)
     )
+
+    val englishBase = UiKit.color(context, R.color.zone_blue_soft)
+    val englishBorder = UiKit.color(context, R.color.zone_blue_border)
+    val englishText = UiKit.color(context, R.color.zone_blue_text)
+    val vietBase = UiKit.color(context, R.color.zone_orange_soft)
+    val vietBorder = UiKit.color(context, R.color.zone_orange)
+    val vietText = UiKit.color(context, R.color.zone_orange_text)
+
     val columns = UiKit.row(context, MatchConnectorView.CENTER_GAP_DP).apply {
         gravity = Gravity.TOP
         val left = UiKit.column(context, MatchConnectorView.ROW_GAP_DP)
@@ -148,7 +183,11 @@ private fun addMatchBoard(
             val englishKey = viewModel.matchCardKeyForUi(index, true)
             left.addView(
                 matchCard(
-                    context, pair.english, 0xFFDDF2FF.toInt(),
+                    context,
+                    pair.english,
+                    englishBase,
+                    englishBorder,
+                    englishText,
                     englishKey == viewModel.matchSelection,
                     pair.english in viewModel.matchedWords,
                     englishKey in viewModel.matchWrongSelections
@@ -164,7 +203,11 @@ private fun addMatchBoard(
             val vietnameseKey = viewModel.matchCardKeyForUi(pairIndex, false)
             right.addView(
                 matchCard(
-                    context, pair.vietnamese, 0xFFFFEBD8.toInt(),
+                    context,
+                    pair.vietnamese,
+                    vietBase,
+                    vietBorder,
+                    vietText,
                     vietnameseKey == viewModel.matchSelection,
                     pair.english in viewModel.matchedWords,
                     vietnameseKey in viewModel.matchWrongSelections
@@ -186,31 +229,43 @@ private fun matchCard(
     context: Context,
     label: String,
     baseColor: Int,
+    baseBorder: Int,
+    baseTextColor: Int,
     selected: Boolean,
     matched: Boolean,
     wrong: Boolean,
     onClick: () -> Unit
-): View = UiKit.button(
-    context,
-    label,
-    when {
-        wrong -> 0xFFE44855.toInt()
-        matched -> 0xFFC9F2DC.toInt()
-        selected -> 0xFFFFE7A8.toInt()
+): View {
+    val bg = when {
+        wrong -> UiKit.color(context, R.color.status_error_bg)
+        matched -> UiKit.color(context, R.color.status_success_bg)
+        selected -> UiKit.color(context, R.color.brand_gold_soft)
         else -> baseColor
-    },
-    if (wrong) Color.WHITE else UiKit.INK,
-    onClick
-).apply {
-    textSize = 13f
-    setPadding(UiKit.dp(context, 5), UiKit.dp(context, 4), UiKit.dp(context, 5), UiKit.dp(context, 4))
-    isEnabled = !matched && !wrong
-    alpha = if (matched) 1f else 0.9f
-    if (wrong) {
-        ObjectAnimator.ofFloat(this, View.ALPHA, 1f, 0.35f, 1f).apply {
-            duration = 180L
-            repeatCount = 2
-            start()
+    }
+    val fg = when {
+        wrong -> UiKit.color(context, R.color.status_error_text)
+        matched -> UiKit.color(context, R.color.status_success_text)
+        selected -> UiKit.color(context, R.color.status_warning_text)
+        else -> baseTextColor
+    }
+    val border = when {
+        wrong -> UiKit.color(context, R.color.status_error_border)
+        matched -> UiKit.color(context, R.color.zone_green)
+        selected -> UiKit.color(context, R.color.brand_gold)
+        else -> baseBorder
+    }
+    return UiKit.button(context, label, bg, fg, onClick).apply {
+        textSize = 13f
+        setPadding(UiKit.dp(context, 6), UiKit.dp(context, 4), UiKit.dp(context, 6), UiKit.dp(context, 4))
+        UiKit.applyRippleSurface(this, bg, border, 16, if (selected || wrong) 2 else 1)
+        isEnabled = !matched && !wrong
+        alpha = if (matched) 0.92f else 1f
+        if (wrong) {
+            ObjectAnimator.ofFloat(this, View.ALPHA, 1f, 0.35f, 1f).apply {
+                duration = 180L
+                repeatCount = 2
+                start()
+            }
         }
     }
 }

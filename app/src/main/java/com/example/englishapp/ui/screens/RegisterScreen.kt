@@ -16,6 +16,8 @@ fun RegisterScreen(
     register: (String, String, String, (String?) -> Unit) -> Unit,
     navigate: (String) -> Unit
 ): View = authScreenScaffold(context) { page ->
+    var isSubmitting = false
+
     page.addView(
         UiKit.row(context).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -107,7 +109,6 @@ fun RegisterScreen(
     confirmField.editText.addTextChangedListener(matchWatcher)
 
     val errorBanner = authErrorBanner(context)
-    var isSubmitting = false
     lateinit var createBtn: TextView
 
     fun setSubmitting(loading: Boolean) {
