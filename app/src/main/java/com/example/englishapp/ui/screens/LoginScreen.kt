@@ -3,50 +3,111 @@ package com.example.englishapp.ui.screens
 import android.content.Context
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.example.englishapp.ui.UiKit
 
 fun LoginScreen(
     context: Context,
     login: (String, String, (String?) -> Unit) -> Unit,
     navigate: (String) -> Unit
-): View {
-    val page = UiKit.column(context, 13).apply {
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(UiKit.dp(context, 22), UiKit.dp(context, 28), UiKit.dp(context, 22), UiKit.dp(context, 20))
+): View = authScreenScaffold(context) { page ->
+    page.addView(
+        authHeroHeader(
+            context = context,
+            badgeLabel = "✨ KIDS ENGLISH ADVENTURE",
+            title = "Welcome Back!",
+            subtitle = "Sign in with your Explorer Name & PIN to continue your island journey."
+        )
+    )
+
+    val card = authCard(context)
+    val nameField = authInputField(
+        context = context,
+        label = "Explorer Name",
+        hint = "e.g. Mia Explorer",
+        leadingIcon = "🧑🏻‍🚀",
+        isPin = false,
+        imeAction = EditorInfo.IME_ACTION_NEXT
+    )
+    val pinField = authInputField(
+        context = context,
+        label = "Secret PIN",
+        hint = "Enter your 4–12 digit PIN",
+        leadingIcon = "🔒",
+        isPin = true,
+        imeAction = EditorInfo.IME_ACTION_DONE
+    )
+    val errorBanner = authErrorBanner(context)
+
+    var isSubmitting = false
+    lateinit var submitBtn: TextView
+    lateinit var guestBtn: TextView
+
+    fun setSubmitting(loading: Boolean) {
+        isSubmitting = loading
+        submitBtn.isEnabled = !loading
+        guestBtn.isEnabled = !loading
+        submitBtn.alpha = if (loading) 0.72f else 1f
+        submitBtn.text = if (loading) "Signing in..." else "Start Adventure!  🚀"
     }
-    page.addView(UiKit.text(context, "☁️     ✨     🔤", 27, UiKit.BLUE, gravity = Gravity.CENTER))
-    val name = UiKit.input(context, "👤  Explorer Name")
-    val pin = UiKit.input(context, "🔒  Secret PIN", true)
-    page.addView(UiKit.column(context, 10).apply {
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(UiKit.dp(context, 20), UiKit.dp(context, 22), UiKit.dp(context, 20), UiKit.dp(context, 20))
-        UiKit.background(this, 0xEEFFFFFF.toInt(), 28)
-        elevation = UiKit.dp(context, 6).toFloat()
-        addView(UiKit.text(context, "🦉", 54, gravity = Gravity.CENTER))
-        addView(UiKit.text(context, "Kids English", 27, UiKit.INK, true, Gravity.CENTER))
-        addView(UiKit.text(context, "Adventure", 27, UiKit.PURPLE, true, Gravity.CENTER))
-        addView(UiKit.text(context, "Your next adventure awaits!", 14, UiKit.MUTED, gravity = Gravity.CENTER))
-        addView(UiKit.spacer(context, 6))
-        addView(name)
-        addView(pin)
-        val error = UiKit.text(context, "", 12, 0xFFCE4848.toInt())
-        addView(error)
-        addView(UiKit.button(context, "Start Adventure!  🚀", UiKit.GOLD) {
-            error.text = "Đang đăng nhập..."
-            login(name.text.toString(), pin.text.toString()) { result ->
-                error.text = result.orEmpty()
-                if (result == null) navigate("home")
+
+    fun submitLogin() {
+        if (isSubmitting) return
+        errorBanner.hide()
+        setSubmitting(true)
+        login(nameField.editText.text.toString(), pinField.editText.text.toString()) { result ->
+            setSubmitting(false)
+            if (result == null) {
+                navigate("home")
+            } else {
+                errorBanner.show(result)
             }
-        })
-        addView(UiKit.button(context, "Explore as Guest", 0xFFE7F4FE.toInt(), UiKit.BLUE) {
-            navigate("home")
-        })
-        addView(UiKit.text(context, "New here? Create an explorer account!", 14, UiKit.PURPLE, true, Gravity.CENTER).apply {
-            isClickable = true
-            setOnClickListener { navigate("register") }
-        })
-    })
-    page.addView(UiKit.text(context, "🌈  Learn a little. Grow a lot.  🌈", 14, UiKit.MUTED, gravity = Gravity.CENTER))
-    return UiKit.scrollContent(context, page)
+        }
+    }
+
+    pinField.editText.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == EditorInfo.IME_ACTION_DONE) {
+            submitLogin()
+            true
+        } else {
+            false
+        }
+    }
+
+    submitBtn = authPrimaryButton(context, "Start Adventure!  🚀") { submitLogin() }
+    guestBtn = authSecondaryButton(context, "🧭  Explore as Guest") {
+        if (!isSubmitting) navigate("home")
+    }
+
+    card.addView(nameField.container)
+    card.addView(pinField.container)
+    card.addView(errorBanner.container)
+    card.addView(submitBtn)
+    card.addView(authDividerWithLabel(context, "OR"))
+    card.addView(guestBtn)
+    page.addView(card, LinearLayout.LayoutParams(-1, -2))
+
+    page.addView(
+        authFooterSwitch(
+            context = context,
+            prompt = "New here?",
+            actionText = "Create Explorer Account →"
+        ) {
+            if (!isSubmitting) navigate("register")
+        }
+    )
+
+    page.addView(
+        UiKit.text(
+            context,
+            "🌈  Learn a little every day. Grow a lot.",
+            12,
+            AuthPalette.HINT,
+            gravity = Gravity.CENTER
+        ).apply {
+            setPadding(0, UiKit.dp(context, 2), 0, UiKit.dp(context, 4))
+        }
+    )
 }
