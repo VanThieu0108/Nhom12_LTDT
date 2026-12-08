@@ -6,6 +6,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 
 fun LoginScreen(
@@ -104,7 +105,7 @@ fun LoginScreen(
             context,
             "🌈  Learn a little every day. Grow a lot.",
             12,
-            AuthPalette.HINT,
+            UiKit.textMuted(context),
             gravity = Gravity.CENTER
         ).apply {
             setPadding(0, UiKit.dp(context, 2), 0, UiKit.dp(context, 4))

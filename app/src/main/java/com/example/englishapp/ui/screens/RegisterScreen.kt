@@ -8,6 +8,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 
 fun RegisterScreen(
@@ -22,10 +23,10 @@ fun RegisterScreen(
                 authSecondaryButton(
                     context = context,
                     title = "‹  Back to Sign In",
-                    bgColor = 0xCCFFFFFF.toInt(),
-                    borderColor = AuthPalette.CARD_BORDER,
-                    textColor = AuthPalette.INK
-                ) { navigate("login") }.apply {
+                    bgColor = UiKit.surfaceCard(context),
+                    borderColor = UiKit.cardBorder(context),
+                    textColor = UiKit.textPrimary(context)
+                ) { if (!isSubmitting) navigate("login") }.apply {
                     textSize = 13f
                     setPadding(UiKit.dp(context, 14), UiKit.dp(context, 8), UiKit.dp(context, 14), UiKit.dp(context, 8))
                     layoutParams = LinearLayout.LayoutParams(-2, UiKit.dp(context, 38))
@@ -53,7 +54,7 @@ fun RegisterScreen(
         isPin = false,
         imeAction = EditorInfo.IME_ACTION_NEXT,
         helper = "At least 2 characters (letters, numbers, spaces).",
-        focusColor = AuthPalette.ACCENT_PURPLE
+        focusColor = UiKit.color(context, R.color.zone_purple)
     )
     val pinField = authInputField(
         context = context,
@@ -63,7 +64,7 @@ fun RegisterScreen(
         isPin = true,
         imeAction = EditorInfo.IME_ACTION_NEXT,
         helper = "Use 4 to 12 digits that are easy for you to remember.",
-        focusColor = AuthPalette.ACCENT_PURPLE
+        focusColor = UiKit.color(context, R.color.zone_purple)
     )
     val confirmField = authInputField(
         context = context,
@@ -73,7 +74,7 @@ fun RegisterScreen(
         isPin = true,
         imeAction = EditorInfo.IME_ACTION_DONE,
         helper = "Re-enter your PIN to confirm.",
-        focusColor = AuthPalette.ACCENT_PURPLE
+        focusColor = UiKit.color(context, R.color.zone_purple)
     )
 
     val matchWatcher = object : TextWatcher {
@@ -85,19 +86,19 @@ fun RegisterScreen(
             when {
                 confirm.isEmpty() -> {
                     confirmField.helperText.text = "Re-enter your PIN to confirm."
-                    confirmField.helperText.setTextColor(AuthPalette.SUBTLE)
+                    confirmField.helperText.setTextColor(UiKit.textSecondary(context))
                 }
                 pin == confirm && pin.length >= 4 -> {
                     confirmField.helperText.text = "✓ PINs match"
-                    confirmField.helperText.setTextColor(AuthPalette.SUCCESS_TEXT)
+                    confirmField.helperText.setTextColor(UiKit.color(context, R.color.status_success_text))
                 }
                 pin != confirm -> {
                     confirmField.helperText.text = "PINs do not match yet"
-                    confirmField.helperText.setTextColor(AuthPalette.ERROR_TEXT)
+                    confirmField.helperText.setTextColor(UiKit.color(context, R.color.status_error_text))
                 }
                 else -> {
                     confirmField.helperText.text = "PIN must be at least 4 digits"
-                    confirmField.helperText.setTextColor(AuthPalette.SUBTLE)
+                    confirmField.helperText.setTextColor(UiKit.textSecondary(context))
                 }
             }
         }
@@ -167,7 +168,7 @@ fun RegisterScreen(
             context,
             "🔒  Your PIN is stored safely on our server.",
             12,
-            AuthPalette.HINT,
+            UiKit.textMuted(context),
             gravity = Gravity.CENTER
         ).apply {
             setPadding(0, UiKit.dp(context, 2), 0, UiKit.dp(context, 4))

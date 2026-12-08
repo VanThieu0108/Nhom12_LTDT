@@ -2,4 +2,77 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Surfaces & Text (Light) -->
+    <color name="bg_canvas">#F4F8FD</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_elevated">#EAF2FA</color>
+    <color name="surface_input">#F5F9FE</color>
+    <color name="surface_divider">#E2ECF6</color>
+    <color name="card_border">#E1ECF7</color>
+    <color name="input_border">#D8E5F2</color>
+
+    <color name="text_primary">#162B40</color>
+    <color name="text_secondary">#5E768E</color>
+    <color name="text_muted">#8DA2B6</color>
+
+    <!-- Brand & Zones -->
+    <color name="brand_gold">#FFCA3A</color>
+    <color name="brand_gold_end">#FF9624</color>
+    <color name="brand_gold_soft">#FFF3D1</color>
+    <color name="on_brand_gold">#1C2B3A</color>
+
+    <color name="zone_blue">#3B9EFF</color>
+    <color name="zone_blue_end">#2B7FE6</color>
+    <color name="zone_blue_soft">#E6F3FF</color>
+    <color name="zone_blue_border">#C9E2FC</color>
+    <color name="zone_blue_text">#1D6EC4</color>
+
+    <color name="zone_green">#2EC27E</color>
+    <color name="zone_green_end">#1FA368</color>
+    <color name="zone_green_soft">#E2F7EC</color>
+    <color name="zone_green_text">#198553</color>
+
+    <color name="zone_orange">#FF8B42</color>
+    <color name="zone_orange_end">#F26D21</color>
+    <color name="zone_orange_soft">#FFF0E5</color>
+    <color name="zone_orange_text">#C45514</color>
+
+    <color name="zone_purple">#8B6CF6</color>
+    <color name="zone_purple_end">#6B4AE0</color>
+    <color name="zone_purple_soft">#F1ECFF</color>
+    <color name="zone_purple_text">#5E41C7</color>
+
+    <!-- Semantic Status -->
+    <color name="status_error_bg">#FFF1F2</color>
+    <color name="status_error_border">#FECDD3</color>
+    <color name="status_error_text">#BE123C</color>
+
+    <color name="status_success_bg">#E6F7ED</color>
+    <color name="status_success_text">#198754</color>
+
+    <color name="status_warning_bg">#FFF4DE</color>
+    <color name="status_warning_text">#9A5B00</color>
+
+    <!-- Locked / Neutral -->
+    <color name="locked_surface">#E6EDF5</color>
+    <color name="locked_text">#8195AA</color>
+
+    <!-- Bottom Navigation -->
+    <color name="nav_bar_bg">#FFFFFF</color>
+    <color name="nav_indicator">#E5F2FF</color>
+    <color name="nav_active">#2573C2</color>
+    <color name="nav_inactive">#7A90A6</color>
+
+    <!-- Auth Backdrop -->
+    <color name="auth_grad_top">#E2F2FF</color>
+    <color name="auth_grad_mid">#F4F8FF</color>
+    <color name="auth_grad_bottom">#FFFFFF</color>
+
+    <!-- Minigames -->
+    <color name="meteor_space_bg">#16203D</color>
+    <color name="meteor_card_bg">#27345E</color>
+    <color name="meteor_key_bg">#364678</color>
+    <color name="meteor_text_muted">#CED7F5</color>
+    <color name="match_trail_idle">#D4E0EB</color>
 </resources>

@@ -10,7 +10,6 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.os.Build
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
@@ -22,31 +21,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
-
-internal object AuthPalette {
-    const val INK = 0xFF1A2E44.toInt()
-    const val SUBTLE = 0xFF607890.toInt()
-    const val HINT = 0xFF91A5B9.toInt()
-    const val SURFACE = 0xFFFFFFFF.toInt()
-    const val INPUT_BG = 0xFFF5F9FE.toInt()
-    const val INPUT_BORDER = 0xFFD9E6F2.toInt()
-    const val INPUT_FOCUS_BORDER = 0xFF44A6F4.toInt()
-    const val CARD_BORDER = 0xFFE3EEF8.toInt()
-    const val PRIMARY_START = 0xFFFFD24C.toInt()
-    const val PRIMARY_END = 0xFFFF9B26.toInt()
-    const val PRIMARY_TEXT = 0xFF1E2D3D.toInt()
-    const val SECONDARY_BG = 0xFFEEF6FF.toInt()
-    const val SECONDARY_BORDER = 0xFFCFE4FA.toInt()
-    const val SECONDARY_TEXT = 0xFF2573C2.toInt()
-    const val ACCENT_PURPLE = 0xFF7B5CE6.toInt()
-    const val ACCENT_PURPLE_BG = 0xFFF2EEFF.toInt()
-    const val ERROR_BG = 0xFFFFF1F2.toInt()
-    const val ERROR_BORDER = 0xFFFECDD3.toInt()
-    const val ERROR_TEXT = 0xFFBE123C.toInt()
-    const val SUCCESS_TEXT = 0xFF1F9D68.toInt()
-    const val DIVIDER = 0xFFE6EEF6.toInt()
-}
 
 internal class AuthInputHandle(
     val container: LinearLayout,
@@ -77,7 +53,7 @@ private class AuthBackdropView(context: Context) : View(context) {
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sparklePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x88FFFFFF.toInt()
+        color = 0x55FFFFFF
         style = Paint.Style.FILL
     }
 
@@ -85,7 +61,11 @@ private class AuthBackdropView(context: Context) : View(context) {
         super.onSizeChanged(w, h, oldw, oldh)
         bgPaint.shader = LinearGradient(
             0f, 0f, w * 0.4f, h.toFloat(),
-            intArrayOf(0xFFE3F2FF.toInt(), 0xFFF4F8FF.toInt(), 0xFFFFFFFF.toInt()),
+            intArrayOf(
+                UiKit.color(context, R.color.auth_grad_top),
+                UiKit.color(context, R.color.auth_grad_mid),
+                UiKit.color(context, R.color.auth_grad_bottom)
+            ),
             floatArrayOf(0f, 0.52f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -97,16 +77,16 @@ private class AuthBackdropView(context: Context) : View(context) {
         val h = height.toFloat()
         canvas.drawRect(0f, 0f, w, h, bgPaint)
 
-        circlePaint.color = 0x4566B8FF.toInt()
+        circlePaint.color = 0x333B9EFF
         canvas.drawCircle(w * 0.9f, h * 0.08f, w * 0.34f, circlePaint)
 
-        circlePaint.color = 0x359774E5.toInt()
+        circlePaint.color = 0x2B8B6CF6
         canvas.drawCircle(w * 0.08f, h * 0.22f, w * 0.25f, circlePaint)
 
-        circlePaint.color = 0x30FFD24C.toInt()
+        circlePaint.color = 0x26FFCA3A
         canvas.drawCircle(w * 0.88f, h * 0.86f, w * 0.3f, circlePaint)
 
-        circlePaint.color = 0x2843BE85.toInt()
+        circlePaint.color = 0x222EC27E
         canvas.drawCircle(w * 0.12f, h * 0.92f, w * 0.22f, circlePaint)
 
         val dots = listOf(
@@ -128,9 +108,11 @@ internal fun authScreenScaffold(
     val root = FrameLayout(context)
     root.addView(AuthBackdropView(context), FrameLayout.LayoutParams(-1, -1))
 
+    val padH = UiKit.dimen(context, R.dimen.space_xl)
+    val padB = UiKit.dimen(context, R.dimen.space_2xl)
     val outer = UiKit.column(context).apply {
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(UiKit.dp(context, 20), UiKit.dp(context, 20), UiKit.dp(context, 20), UiKit.dp(context, 28))
+        setPadding(padH, padH, padH, padB)
     }
 
     val contentColumn = UiKit.column(context, 16).apply {
@@ -139,7 +121,7 @@ internal fun authScreenScaffold(
     buildContent(contentColumn)
 
     val maxWidthPx = UiKit.dp(context, 440)
-    val screenWidth = context.resources.displayMetrics.widthPixels - UiKit.dp(context, 40)
+    val screenWidth = context.resources.displayMetrics.widthPixels - padH * 2
     val columnWidth = minOf(maxWidthPx, screenWidth.coerceAtLeast(UiKit.dp(context, 260)))
     outer.addView(contentColumn, LinearLayout.LayoutParams(columnWidth, -2))
 
@@ -157,7 +139,7 @@ internal fun authScreenScaffold(
     contentColumn.animate()
         .alpha(1f)
         .translationY(0f)
-        .setDuration(280L)
+        .setDuration(260L)
         .setInterpolator(DecelerateInterpolator())
         .start()
 
@@ -172,20 +154,20 @@ internal fun authHeroHeader(
     emoji: String = "🦉"
 ): LinearLayout = UiKit.column(context, 8).apply {
     gravity = Gravity.CENTER_HORIZONTAL
-    setPadding(0, UiKit.dp(context, 6), 0, UiKit.dp(context, 4))
+    setPadding(0, UiKit.dimen(context, R.dimen.space_xs), 0, UiKit.dimen(context, R.dimen.space_xs))
 
     val mascotRing = FrameLayout(context).apply {
         val ringSize = UiKit.dp(context, 84)
         layoutParams = LinearLayout.LayoutParams(ringSize, ringSize)
         background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xFFFFF0B8.toInt(), 0xFFFFD86B.toInt())
+            intArrayOf(0xFFFFF0B8.toInt(), UiKit.color(context, R.color.brand_gold))
         ).apply {
             shape = GradientDrawable.OVAL
-            setStroke(UiKit.dp(context, 3), Color.WHITE)
+            setStroke(UiKit.dp(context, 3), UiKit.surfaceCard(context))
         }
-        elevation = UiKit.dp(context, 6).toFloat()
-        applySoftShadow(this, 0x33FF9B26)
+        elevation = UiKit.dimen(context, R.dimen.elevation_hero).toFloat()
+        UiKit.applySoftShadow(this, 0x33FF9624)
         addView(
             UiKit.text(context, emoji, 40, gravity = Gravity.CENTER),
             FrameLayout.LayoutParams(-1, -1)
@@ -193,30 +175,38 @@ internal fun authHeroHeader(
     }
     addView(mascotRing)
 
-    addView(UiKit.pill(context, badgeLabel, AuthPalette.ACCENT_PURPLE_BG, AuthPalette.ACCENT_PURPLE).apply {
-        textSize = 11f
-        letterSpacing = 0.06f
-        setPadding(UiKit.dp(context, 12), UiKit.dp(context, 5), UiKit.dp(context, 12), UiKit.dp(context, 5))
-    })
+    addView(
+        UiKit.pill(
+            context,
+            badgeLabel,
+            UiKit.color(context, R.color.zone_purple_soft),
+            UiKit.color(context, R.color.zone_purple_text)
+        ).apply {
+            textSize = 11f
+            letterSpacing = 0.06f
+            setPadding(UiKit.dp(context, 12), UiKit.dp(context, 5), UiKit.dp(context, 12), UiKit.dp(context, 5))
+        }
+    )
 
-    addView(UiKit.text(context, title, 26, AuthPalette.INK, true, Gravity.CENTER).apply {
+    addView(UiKit.text(context, title, 26, UiKit.textPrimary(context), true, Gravity.CENTER).apply {
         letterSpacing = -0.02f
     })
 
-    addView(UiKit.text(context, subtitle, 14, AuthPalette.SUBTLE, false, Gravity.CENTER).apply {
+    addView(UiKit.text(context, subtitle, 14, UiKit.textSecondary(context), false, Gravity.CENTER).apply {
         setLineSpacing(UiKit.dp(context, 2).toFloat(), 1.15f)
     })
 }
 
 internal fun authCard(context: Context): LinearLayout = UiKit.column(context, 14).apply {
-    setPadding(UiKit.dp(context, 20), UiKit.dp(context, 22), UiKit.dp(context, 20), UiKit.dp(context, 22))
+    val pad = UiKit.dimen(context, R.dimen.space_xl)
+    setPadding(pad, UiKit.dimen(context, R.dimen.space_2xl), pad, UiKit.dimen(context, R.dimen.space_2xl))
     background = GradientDrawable().apply {
-        setColor(AuthPalette.SURFACE)
-        cornerRadius = UiKit.dp(context, 28).toFloat()
-        setStroke(UiKit.dp(context, 1), AuthPalette.CARD_BORDER)
+        setColor(UiKit.surfaceCard(context))
+        cornerRadius = UiKit.dimen(context, R.dimen.radius_2xl).toFloat()
+        setStroke(UiKit.dimen(context, R.dimen.stroke_thin), UiKit.cardBorder(context))
     }
-    elevation = UiKit.dp(context, 8).toFloat()
-    applySoftShadow(this, 0x1F1A2E44)
+    elevation = UiKit.dimen(context, R.dimen.elevation_hero).toFloat()
+    UiKit.applySoftShadow(this, 0x1F162B40)
 }
 
 internal fun authInputField(
@@ -228,20 +218,20 @@ internal fun authInputField(
     maxLength: Int = if (isPin) 12 else 32,
     imeAction: Int = EditorInfo.IME_ACTION_NEXT,
     helper: String = "",
-    focusColor: Int = AuthPalette.INPUT_FOCUS_BORDER
+    focusColor: Int = UiKit.color(context, R.color.zone_blue)
 ): AuthInputHandle {
     val wrapper = UiKit.column(context, 5)
 
-    wrapper.addView(UiKit.text(context, label, 13, AuthPalette.INK, true).apply {
+    wrapper.addView(UiKit.text(context, label, 13, UiKit.textPrimary(context), true).apply {
         setPadding(UiKit.dp(context, 2), 0, 0, 0)
     })
 
     fun fieldDrawable(focused: Boolean): GradientDrawable = GradientDrawable().apply {
-        setColor(if (focused) Color.WHITE else AuthPalette.INPUT_BG)
-        cornerRadius = UiKit.dp(context, 16).toFloat()
+        setColor(if (focused) UiKit.surfaceCard(context) else UiKit.surfaceInput(context))
+        cornerRadius = UiKit.dimen(context, R.dimen.radius_md).toFloat()
         setStroke(
-            UiKit.dp(context, if (focused) 2 else 1),
-            if (focused) focusColor else AuthPalette.INPUT_BORDER
+            if (focused) UiKit.dimen(context, R.dimen.stroke_focus) else UiKit.dimen(context, R.dimen.stroke_thin),
+            if (focused) focusColor else UiKit.color(context, R.color.input_border)
         )
     }
 
@@ -255,7 +245,7 @@ internal fun authInputField(
     val iconBadge = UiKit.text(context, leadingIcon, 16, gravity = Gravity.CENTER).apply {
         val badgeSize = UiKit.dp(context, 32)
         layoutParams = LinearLayout.LayoutParams(badgeSize, badgeSize)
-        UiKit.background(this, 0xFFEAF3FC.toInt(), 10)
+        UiKit.background(this, UiKit.surfaceElevated(context), 10)
     }
     inputRow.addView(iconBadge)
 
@@ -263,8 +253,8 @@ internal fun authInputField(
     val editText = EditText(context).apply {
         this.hint = hint
         textSize = 15f
-        setTextColor(AuthPalette.INK)
-        setHintTextColor(AuthPalette.HINT)
+        setTextColor(UiKit.textPrimary(context))
+        setHintTextColor(UiKit.textMuted(context))
         typeface = roundedTypeface
         background = null
         setSingleLine(true)
@@ -280,11 +270,18 @@ internal fun authInputField(
             inputRow.background = fieldDrawable(hasFocus)
         }
     }
-    inputRow.addView(editText, LinearLayout.LayoutParams(0, UiKit.dp(context, 46), 1f))
+    inputRow.addView(editText, LinearLayout.LayoutParams(0, UiKit.dimen(context, R.dimen.input_height), 1f))
 
     if (isPin) {
-        val toggleBtn = UiKit.text(context, "Show", 12, AuthPalette.SECONDARY_TEXT, true, Gravity.CENTER).apply {
-            UiKit.background(this, 0xFFE8F2FC.toInt(), 10)
+        val toggleBtn = UiKit.text(
+            context,
+            "Show",
+            12,
+            UiKit.color(context, R.color.zone_blue_text),
+            true,
+            Gravity.CENTER
+        ).apply {
+            UiKit.background(this, UiKit.color(context, R.color.zone_blue_soft), 10)
             setPadding(UiKit.dp(context, 10), UiKit.dp(context, 6), UiKit.dp(context, 10), UiKit.dp(context, 6))
             isClickable = true
             isFocusable = true
@@ -306,7 +303,7 @@ internal fun authInputField(
 
     wrapper.addView(inputRow, LinearLayout.LayoutParams(-1, -2))
 
-    val helperView = UiKit.text(context, helper, 11, AuthPalette.SUBTLE).apply {
+    val helperView = UiKit.text(context, helper, 11, UiKit.textSecondary(context)).apply {
         setPadding(UiKit.dp(context, 4), 0, 0, 0)
         visibility = if (helper.isBlank()) View.GONE else View.VISIBLE
     }
@@ -316,7 +313,7 @@ internal fun authInputField(
 }
 
 internal fun authErrorBanner(context: Context): AuthErrorBanner {
-    val textView = UiKit.text(context, "", 12, AuthPalette.ERROR_TEXT, true).apply {
+    val textView = UiKit.text(context, "", 12, UiKit.color(context, R.color.status_error_text), true).apply {
         setLineSpacing(UiKit.dp(context, 1).toFloat(), 1.15f)
     }
     val banner = UiKit.row(context, 8).apply {
@@ -324,9 +321,9 @@ internal fun authErrorBanner(context: Context): AuthErrorBanner {
         visibility = View.GONE
         setPadding(UiKit.dp(context, 12), UiKit.dp(context, 10), UiKit.dp(context, 12), UiKit.dp(context, 10))
         background = GradientDrawable().apply {
-            setColor(AuthPalette.ERROR_BG)
-            cornerRadius = UiKit.dp(context, 14).toFloat()
-            setStroke(UiKit.dp(context, 1), AuthPalette.ERROR_BORDER)
+            setColor(UiKit.color(context, R.color.status_error_bg))
+            cornerRadius = UiKit.dimen(context, R.dimen.radius_sm).toFloat()
+            setStroke(UiKit.dimen(context, R.dimen.stroke_thin), UiKit.color(context, R.color.status_error_border))
         }
         addView(UiKit.text(context, "⚠️", 14))
         addView(textView, LinearLayout.LayoutParams(0, -2, 1f))
@@ -338,18 +335,25 @@ internal fun authPrimaryButton(
     context: Context,
     title: String,
     onClick: () -> Unit
-): TextView = UiKit.text(context, title, 16, AuthPalette.PRIMARY_TEXT, true, Gravity.CENTER).apply {
+): TextView = UiKit.text(
+    context,
+    title,
+    16,
+    UiKit.color(context, R.color.on_brand_gold),
+    true,
+    Gravity.CENTER
+).apply {
     val shape = GradientDrawable(
         GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(AuthPalette.PRIMARY_START, AuthPalette.PRIMARY_END)
+        intArrayOf(UiKit.color(context, R.color.brand_gold), UiKit.color(context, R.color.brand_gold_end))
     ).apply {
-        cornerRadius = UiKit.dp(context, 18).toFloat()
-        setStroke(UiKit.dp(context, 1), 0x33FFFFFF)
+        cornerRadius = UiKit.dimen(context, R.dimen.radius_md).toFloat()
+        setStroke(UiKit.dimen(context, R.dimen.stroke_thin), 0x33FFFFFF)
     }
     background = RippleDrawable(ColorStateList.valueOf(0x24000000), shape, null)
-    elevation = UiKit.dp(context, 5).toFloat()
-    applySoftShadow(this, 0x44FF9B26)
-    layoutParams = LinearLayout.LayoutParams(-1, UiKit.dp(context, 52))
+    elevation = UiKit.dimen(context, R.dimen.elevation_card).toFloat()
+    UiKit.applySoftShadow(this, 0x44FF9624)
+    layoutParams = LinearLayout.LayoutParams(-1, UiKit.dimen(context, R.dimen.button_height_lg))
     isClickable = true
     isFocusable = true
     setOnClickListener { onClick() }
@@ -358,18 +362,18 @@ internal fun authPrimaryButton(
 internal fun authSecondaryButton(
     context: Context,
     title: String,
-    bgColor: Int = AuthPalette.SECONDARY_BG,
-    borderColor: Int = AuthPalette.SECONDARY_BORDER,
-    textColor: Int = AuthPalette.SECONDARY_TEXT,
+    bgColor: Int = UiKit.color(context, R.color.zone_blue_soft),
+    borderColor: Int = UiKit.color(context, R.color.zone_blue_border),
+    textColor: Int = UiKit.color(context, R.color.zone_blue_text),
     onClick: () -> Unit
 ): TextView = UiKit.text(context, title, 15, textColor, true, Gravity.CENTER).apply {
     val shape = GradientDrawable().apply {
         setColor(bgColor)
-        cornerRadius = UiKit.dp(context, 16).toFloat()
-        setStroke(UiKit.dp(context, 1), borderColor)
+        cornerRadius = UiKit.dimen(context, R.dimen.radius_md).toFloat()
+        setStroke(UiKit.dimen(context, R.dimen.stroke_thin), borderColor)
     }
     background = RippleDrawable(ColorStateList.valueOf(0x182573C2), shape, null)
-    layoutParams = LinearLayout.LayoutParams(-1, UiKit.dp(context, 48))
+    layoutParams = LinearLayout.LayoutParams(-1, UiKit.dimen(context, R.dimen.button_height_md))
     isClickable = true
     isFocusable = true
     setOnClickListener { onClick() }
@@ -379,9 +383,9 @@ internal fun authDividerWithLabel(context: Context, label: String): LinearLayout
     UiKit.row(context, 10).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, UiKit.dp(context, 2), 0, UiKit.dp(context, 2))
-        addView(View(context).apply { setBackgroundColor(AuthPalette.DIVIDER) }, LinearLayout.LayoutParams(0, UiKit.dp(context, 1), 1f))
-        addView(UiKit.text(context, label, 12, AuthPalette.HINT, true))
-        addView(View(context).apply { setBackgroundColor(AuthPalette.DIVIDER) }, LinearLayout.LayoutParams(0, UiKit.dp(context, 1), 1f))
+        addView(View(context).apply { setBackgroundColor(UiKit.dividerColor(context)) }, LinearLayout.LayoutParams(0, UiKit.dimen(context, R.dimen.stroke_thin), 1f))
+        addView(UiKit.text(context, label, 12, UiKit.textMuted(context), true))
+        addView(View(context).apply { setBackgroundColor(UiKit.dividerColor(context)) }, LinearLayout.LayoutParams(0, UiKit.dimen(context, R.dimen.stroke_thin), 1f))
     }
 
 internal fun authFooterSwitch(
@@ -392,18 +396,11 @@ internal fun authFooterSwitch(
 ): LinearLayout = UiKit.row(context, 6).apply {
     gravity = Gravity.CENTER
     setPadding(UiKit.dp(context, 8), UiKit.dp(context, 6), UiKit.dp(context, 8), UiKit.dp(context, 6))
-    addView(UiKit.text(context, prompt, 14, AuthPalette.SUBTLE))
-    addView(UiKit.text(context, actionText, 14, AuthPalette.ACCENT_PURPLE, true).apply {
+    addView(UiKit.text(context, prompt, 14, UiKit.textSecondary(context)))
+    addView(UiKit.text(context, actionText, 14, UiKit.color(context, R.color.zone_purple_text), true).apply {
         isClickable = true
         isFocusable = true
         setPadding(UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4))
         setOnClickListener { onClick() }
     })
-}
-
-private fun applySoftShadow(view: View, shadowColor: Int) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        view.outlineSpotShadowColor = shadowColor
-        view.outlineAmbientShadowColor = shadowColor
-    }
 }

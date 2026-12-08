@@ -4,46 +4,71 @@ import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import kotlin.random.Random
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
+import kotlin.random.Random
 
 fun ReadingGameScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
-    val page = UiKit.column(context, 13).apply {
-        setPadding(UiKit.dp(context, 16), UiKit.dp(context, 14), UiKit.dp(context, 16), UiKit.dp(context, 18))
+    val padH = UiKit.dimen(context, R.dimen.space_lg)
+    val page = UiKit.column(context, 14).apply {
+        setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
     }
+
     if (!viewModel.isReadingLessonReady) {
-        page.addView(UiKit.button(context, "‹  Back to levels", UiKit.WHITE, UiKit.INK) { navigate("map:Reading") })
-        page.addView(UiKit.text(context, viewModel.vocabularyMessage, 16, UiKit.MUTED, gravity = Gravity.CENTER))
-        page.addView(UiKit.button(context, "Retry Level ${viewModel.selectedReadingLevel}", UiKit.ORANGE) {
-            viewModel.startReadingLesson()
-            navigate("reading")
-        }.apply { isEnabled = !viewModel.isVocabularyLoading })
+        page.addView(UiKit.topBar(context, "Reading Quest", "‹", { navigate("map:Reading") }))
+        page.addView(UiKit.card(context, padding = 22).apply {
+            gravity = Gravity.CENTER
+            addView(UiKit.text(context, "📖", 38, gravity = Gravity.CENTER))
+            addView(UiKit.text(context, viewModel.vocabularyMessage, 15, UiKit.textSecondary(context), true, Gravity.CENTER))
+            addView(UiKit.gradientButton(
+                context,
+                "Retry Level ${viewModel.selectedReadingLevel}",
+                UiKit.color(context, R.color.zone_orange),
+                UiKit.color(context, R.color.zone_orange_end),
+                UiKit.color(context, R.color.white)
+            ) {
+                viewModel.startReadingLesson()
+                navigate("reading")
+            }.apply { isEnabled = !viewModel.isVocabularyLoading })
+        })
         return UiKit.scrollContent(context, page)
     }
 
     if (viewModel.isReadingLessonComplete) {
-        page.addView(UiKit.text(
+        val passed = viewModel.wasReadingAttemptPassed
+        page.addView(UiKit.topBar(context, "Reading Quest", "‹", { navigate("map:Reading") }))
+        page.addView(UiKit.card(
             context,
-            if (viewModel.wasReadingAttemptPassed) "🌟 Level ${viewModel.selectedReadingLevel} complete!" else "Let's try again!",
-            25,
-            if (viewModel.wasReadingAttemptPassed) UiKit.GREEN else UiKit.ORANGE,
-            true,
-            Gravity.CENTER
-        ))
-        page.addView(UiKit.text(
-            context,
-            "${viewModel.readingCorrectCount}/${MainViewModel.READING_QUESTIONS_PER_LEVEL} correct · 8 needed to pass",
-            16,
-            UiKit.MUTED,
+            if (passed) UiKit.color(context, R.color.status_success_bg) else UiKit.color(context, R.color.status_warning_bg),
+            24
+        ).apply {
             gravity = Gravity.CENTER
-        ))
-        page.addView(UiKit.button(
+            addView(UiKit.text(context, if (passed) "🌟" else "💪", 44, gravity = Gravity.CENTER))
+            addView(UiKit.text(
+                context,
+                if (passed) "Level ${viewModel.selectedReadingLevel} complete!" else "Let's try again!",
+                22,
+                if (passed) UiKit.color(context, R.color.status_success_text) else UiKit.color(context, R.color.zone_orange_text),
+                true,
+                Gravity.CENTER
+            ))
+            addView(UiKit.text(
+                context,
+                "${viewModel.readingCorrectCount}/${MainViewModel.READING_QUESTIONS_PER_LEVEL} correct · 8 needed to pass",
+                15,
+                UiKit.textSecondary(context),
+                gravity = Gravity.CENTER
+            ))
+        })
+        page.addView(UiKit.gradientButton(
             context,
-            if (viewModel.wasReadingAttemptPassed) "Continue to level map" else "Retry level",
-            UiKit.GOLD
+            if (passed) "Continue to level map" else "Retry level",
+            UiKit.color(context, R.color.brand_gold),
+            UiKit.color(context, R.color.brand_gold_end),
+            UiKit.color(context, R.color.on_brand_gold)
         ) {
-            if (viewModel.wasReadingAttemptPassed) {
+            if (passed) {
                 navigate("map:Reading")
             } else {
                 viewModel.startReadingLesson()
@@ -53,79 +78,121 @@ fun ReadingGameScreen(context: Context, viewModel: MainViewModel, navigate: (Str
         return UiKit.scrollContent(context, page)
     }
 
-    page.addView(UiKit.row(context, 10).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(UiKit.button(context, "‹", UiKit.WHITE, UiKit.INK) { navigate("map:Reading") }, LinearLayout.LayoutParams(UiKit.dp(context, 46), UiKit.dp(context, 44)))
-        addView(UiKit.column(context, 4).apply {
-            addView(UiKit.text(context, "Reading Quest", 19, bold = true))
-            addView(UiKit.text(
-                context,
-                "Level ${viewModel.selectedReadingLevel} · ${viewModel.activeWordIndex + 1}/${MainViewModel.READING_QUESTIONS_PER_LEVEL}",
-                12,
-                UiKit.MUTED
-            ))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(UiKit.text(context, "❤️".repeat(viewModel.hearts), 18))
-    })
-    page.addView(UiKit.column(context, 3).apply {
-        UiKit.background(this, 0xFFE0EAF1.toInt(), 20)
-        setPadding(UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4))
-        addView(View(context).apply {
-            UiKit.background(this, UiKit.ORANGE, 20)
-        }, LinearLayout.LayoutParams(UiKit.dp(context, (viewModel.activeWordIndex + 1) * 55), UiKit.dp(context, 10)))
-    })
-    page.addView(UiKit.text(
-        context,
-        "Reading Level ${viewModel.selectedReadingLevel} · Choose the meaning",
-        16,
-        UiKit.MUTED,
-        gravity = Gravity.CENTER
-    ))
-    page.addView(UiKit.card(context, UiKit.WHITE, 20).apply {
-        val passage = viewModel.currentWord.readingPassage
-        addView(UiKit.text(
+    page.addView(
+        UiKit.topBar(
             context,
-            if (passage == null) "📖  Read this word" else "📖  Read the sentence",
-            13,
-            UiKit.MUTED,
-            gravity = Gravity.CENTER
-        ))
-        if (passage != null) {
-            addView(UiKit.text(context, passage, 16, UiKit.INK, gravity = Gravity.CENTER))
-        }
-        addView(UiKit.text(context, viewModel.currentWord.english.uppercase(), 34, UiKit.INK, true, Gravity.CENTER))
+            "Reading · Level ${viewModel.selectedReadingLevel}",
+            "‹",
+            { navigate("map:Reading") },
+            UiKit.pill(
+                context,
+                "❤️".repeat(viewModel.hearts.coerceAtLeast(0)).ifEmpty { "💔" },
+                UiKit.color(context, R.color.status_error_bg),
+                UiKit.color(context, R.color.status_error_text)
+            )
+        )
+    )
+
+    page.addView(UiKit.card(context, padding = 14).apply {
+        addView(UiKit.row(context, 8).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                UiKit.text(
+                    context,
+                    "Question ${viewModel.activeWordIndex + 1} / ${MainViewModel.READING_QUESTIONS_PER_LEVEL}",
+                    14,
+                    UiKit.textPrimary(context),
+                    true
+                ),
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+            addView(
+                UiKit.pill(
+                    context,
+                    "${viewModel.readingCorrectCount} correct",
+                    UiKit.color(context, R.color.zone_orange_soft),
+                    UiKit.color(context, R.color.zone_orange_text)
+                )
+            )
+        })
+        val progress = (viewModel.activeWordIndex + 1).toFloat() / MainViewModel.READING_QUESTIONS_PER_LEVEL
+        addView(UiKit.progressBar(context, progress, UiKit.color(context, R.color.zone_orange)))
     })
+
+    page.addView(UiKit.card(context, padding = 22).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        val passage = viewModel.currentWord.readingPassage
+        addView(
+            UiKit.pill(
+                context,
+                if (passage == null) "📖  Read this word" else "📖  Read in context",
+                UiKit.color(context, R.color.zone_orange_soft),
+                UiKit.color(context, R.color.zone_orange_text)
+            )
+        )
+        if (passage != null) {
+            addView(UiKit.text(context, passage, 15, UiKit.textSecondary(context), gravity = Gravity.CENTER).apply {
+                setLineSpacing(UiKit.dp(context, 3).toFloat(), 1.15f)
+            })
+        }
+        addView(UiKit.text(context, viewModel.currentWord.english.uppercase(), 30, UiKit.textPrimary(context), true, Gravity.CENTER))
+        addView(UiKit.text(context, "Choose the matching Vietnamese meaning", 13, UiKit.textMuted(context), gravity = Gravity.CENTER))
+    })
+
     val choices = (viewModel.currentWord.distractors.take(3) + viewModel.currentWord.vietnamese)
         .shuffled(Random(viewModel.activeWordIndex))
     choices.forEach { answer ->
         val selected = viewModel.selectedAnswer == answer
-        page.addView(UiKit.button(
-            context,
-            answer,
-            if (selected && answer == viewModel.currentWord.vietnamese) 0xFFC9F2DC.toInt() else if (selected) 0xFFFFDADA.toInt() else UiKit.WHITE,
-            UiKit.INK
-        ) {
+        val isCorrectChoice = answer == viewModel.currentWord.vietnamese
+        val bg = when {
+            selected && isCorrectChoice -> UiKit.color(context, R.color.status_success_bg)
+            selected -> UiKit.color(context, R.color.status_error_bg)
+            else -> UiKit.surfaceCard(context)
+        }
+        val fg = when {
+            selected && isCorrectChoice -> UiKit.color(context, R.color.status_success_text)
+            selected -> UiKit.color(context, R.color.status_error_text)
+            else -> UiKit.textPrimary(context)
+        }
+        val border = when {
+            selected && isCorrectChoice -> UiKit.color(context, R.color.zone_green)
+            selected -> UiKit.color(context, R.color.status_error_border)
+            else -> UiKit.cardBorder(context)
+        }
+        page.addView(UiKit.button(context, answer, bg, fg) {
             viewModel.selectReadingAnswer(answer)
             navigate("reading")
-        }.apply { isEnabled = viewModel.selectedAnswer == null && !viewModel.isReadingLessonComplete })
+        }.apply {
+            isEnabled = viewModel.selectedAnswer == null && !viewModel.isReadingLessonComplete
+            UiKit.applyRippleSurface(this, bg, border, 18, if (selected) 2 else 1)
+        })
     }
+
     page.addView(UiKit.text(
         context,
         "${viewModel.readingCorrectCount} correct · 8 needed to pass",
-        11,
-        UiKit.MUTED,
+        12,
+        UiKit.textMuted(context),
         gravity = Gravity.CENTER
     ))
+
     if (viewModel.feedback.isNotBlank()) {
-        page.addView(UiKit.text(
+        val isCorrect = viewModel.selectedAnswer == viewModel.currentWord.vietnamese
+        page.addView(
+            UiKit.pill(
+                context,
+                viewModel.feedback,
+                if (isCorrect) UiKit.color(context, R.color.status_success_bg) else UiKit.color(context, R.color.status_warning_bg),
+                if (isCorrect) UiKit.color(context, R.color.status_success_text) else UiKit.color(context, R.color.status_warning_text)
+            )
+        )
+        page.addView(UiKit.gradientButton(
             context,
-            viewModel.feedback,
-            15,
-            if (viewModel.selectedAnswer == viewModel.currentWord.vietnamese) UiKit.GREEN else UiKit.ORANGE,
-            true,
-            Gravity.CENTER
-        ))
-        page.addView(UiKit.button(context, "Continue  →", UiKit.GOLD) {
+            "Continue  →",
+            UiKit.color(context, R.color.brand_gold),
+            UiKit.color(context, R.color.brand_gold_end),
+            UiKit.color(context, R.color.on_brand_gold)
+        ) {
             viewModel.continueReadingLesson()
             navigate("reading")
         })

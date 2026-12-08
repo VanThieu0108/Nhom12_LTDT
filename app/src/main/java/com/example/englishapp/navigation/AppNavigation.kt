@@ -32,7 +32,6 @@ class AppNavigation(private val activity: AppCompatActivity) {
             insets
         }
         bottomNavigation = activity.findViewById(R.id.bottomNavigationView)
-        bottomNavigation.itemIconTintList = null
         val navHost = activity.supportFragmentManager
             .findFragmentById(R.id.nav_host) as NavHostFragment
         navController = navHost.navController
