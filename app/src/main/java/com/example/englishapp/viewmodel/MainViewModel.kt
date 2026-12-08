@@ -261,7 +261,7 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         val prompt = speakingPrompt(level, item.wordEn)
                         Word(
                             english = prompt.first,
@@ -379,13 +379,14 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         val distractors = vocabulary.asSequence()
                             .filter { it.wordEn != item.wordEn && it.meaningVi != item.meaningVi }
                             .map { it.meaningVi }
                             .distinct()
-                            .take(READING_MAX_DISTRACTORS)
                             .toList()
+                            .shuffled()
+                            .take(READING_MAX_DISTRACTORS)
                         val passage = readingPassage(level, item.wordEn)
                         Word(
                             english = item.wordEn,
@@ -508,7 +509,7 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         val baseWord = item.wordEn.substringAfterLast(' ').substringAfterLast('-')
                         val target = if (level >= 41) "I can read $baseWord" else item.wordEn
                         val hint = if (level >= 41) {
@@ -612,7 +613,7 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         Word(
                             english = item.wordEn,
                             vietnamese = item.meaningVi,
@@ -620,8 +621,9 @@ class MainViewModel : ViewModel() {
                                 .filter { it.wordEn != item.wordEn }
                                 .map { it.wordEn }
                                 .distinct()
-                                .take(listeningDistractorCount(level))
-                                .toList(),
+                                .toList()
+                                .shuffled()
+                                .take(listeningDistractorCount(level)),
                             scrambledLetters = item.wordEn.toList().shuffled(Random(index + level))
                         )
                     }
@@ -791,9 +793,9 @@ class MainViewModel : ViewModel() {
                         if (gameLevel == 1) offlineMatchWords else emptyList()
                     }
                 )
-                matchPairs = stageWords.take(MATCH_PAIR_COUNT)
+                matchPairs = stageWords.shuffled().take(MATCH_PAIR_COUNT)
                 matchRightOrder = (0 until MATCH_PAIR_COUNT)
-                    .shuffled(Random(gameLevel * 97 + 31))
+                    .shuffled()
                 matchStageLoadedFor = gameLevel
                 vocabularyMessage = if (result.isSuccess) {
                     "8 pairs · level $gameLevel"
