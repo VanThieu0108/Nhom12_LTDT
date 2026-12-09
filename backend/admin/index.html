@@ -67,9 +67,9 @@
 
         <section id="page-words" class="page-section" hidden>
           <div class="panel">
-            <div class="panel-heading"><div><h2>Từ điển học tập</h2><p>Từ vựng được nạp từ CSV; xem định dạng và lệnh import trong README.</p></div></div>
+            <div class="panel-heading"><div><h2>Từ điển học tập</h2><p>Thêm, chỉnh sửa hoặc xóa từ vựng theo cấp độ (bảng vocabulary_words).</p></div><button id="add-word-btn" class="primary-btn">＋ Thêm từ vựng</button></div>
             <div class="toolbar"><input id="word-search" class="search-input" placeholder="Tìm từ hoặc nghĩa..." aria-label="Tìm từ vựng"><input id="word-level-filter" class="search-input" type="number" min="1" max="100" placeholder="Mọi cấp độ" aria-label="Lọc cấp độ"></div>
-            <div class="table-wrap"><table><thead><tr><th>Từ tiếng Anh</th><th>Nghĩa tiếng Việt</th><th>Phiên âm</th><th>Cấp độ</th><th>Chủ đề</th><th>Âm thanh</th><th>Hình ảnh</th></tr></thead><tbody id="words-table"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>Từ tiếng Anh</th><th>Nghĩa tiếng Việt</th><th>Phiên âm</th><th>Cấp độ</th><th>Chủ đề</th><th>Âm thanh</th><th>Hình ảnh</th><th></th></tr></thead><tbody id="words-table"></tbody></table></div>
             <p id="words-empty" class="empty-state" hidden>Chưa có từ vựng phù hợp.</p>
           </div>
         </section>
@@ -92,6 +92,24 @@
         </section>
       </main>
     </div>
+
+    <dialog id="word-dialog" class="edit-dialog">
+      <form id="word-form">
+        <div class="dialog-heading"><div><p class="eyebrow">TỪ ĐIỂN HỌC TẬP</p><h2 id="word-dialog-title">Thêm từ vựng</h2></div><button type="button" class="icon-btn" data-close="word-dialog" aria-label="Đóng">×</button></div>
+        <input name="id" type="hidden">
+        <div class="form-grid">
+          <label>Từ tiếng Anh<input name="word_en" maxlength="100" required></label>
+          <label>Nghĩa tiếng Việt<input name="meaning_vi" maxlength="100" required></label>
+          <label>Cấp độ<input name="difficulty_level" type="number" min="1" max="100" value="1" required></label>
+          <label>Chủ đề<input name="category" maxlength="50" placeholder="Animals" required></label>
+          <label>Phiên âm IPA (không bắt buộc)<input name="phonetic" maxlength="100" placeholder="/ˈæp.əl/"></label>
+          <label class="full-field">Đường dẫn âm thanh (không bắt buộc)<input name="audio_url" type="url" maxlength="2048"></label>
+          <label class="full-field">Đường dẫn hình ảnh (không bắt buộc)<input name="image_url" type="url" maxlength="2048"></label>
+        </div>
+        <p id="word-form-error" class="error-text" role="alert"></p>
+        <div class="dialog-actions"><button type="button" class="secondary-btn" data-close="word-dialog">Hủy</button><button type="submit" class="primary-btn">Lưu từ vựng</button></div>
+      </form>
+    </dialog>
 
     <dialog id="question-dialog" class="edit-dialog">
       <form id="question-form">

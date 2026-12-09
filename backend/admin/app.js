@@ -166,6 +166,18 @@ async function loadWords() {
         } else cell.textContent = '—';
         row.append(cell);
       }
+      const actions = document.createElement('td');
+      actions.className = 'row-actions';
+      const edit = document.createElement('button');
+      edit.className = 'text-btn';
+      edit.textContent = 'Sửa';
+      edit.addEventListener('click', () => openWordDialog(word));
+      const remove = document.createElement('button');
+      remove.className = 'text-btn danger';
+      remove.textContent = 'Xóa';
+      remove.addEventListener('click', () => deleteWord(word));
+      actions.append(edit, remove);
+      row.append(actions);
       return row;
     }));
     $('#words-empty').hidden = data.words.length > 0;
@@ -254,6 +266,32 @@ async function loadPets() {
   } catch (error) { showError(error); }
 }
 
+function openWordDialog(word = null) {
+  const form = $('#word-form');
+  form.reset();
+  form.elements.id.value = word?.id || '';
+  form.elements.word_en.value = word?.word_en || '';
+  form.elements.meaning_vi.value = word?.meaning_vi || '';
+  form.elements.difficulty_level.value = word?.difficulty_level || 1;
+  form.elements.category.value = word?.category || '';
+  form.elements.phonetic.value = word?.phonetic || '';
+  form.elements.audio_url.value = word?.audio_url || '';
+  form.elements.image_url.value = word?.image_url || '';
+  $('#word-dialog-title').textContent = word ? 'Chỉnh sửa từ vựng' : 'Thêm từ vựng';
+  $('#word-form-error').textContent = '';
+  $('#word-dialog').showModal();
+}
+
+async function deleteWord(word) {
+  if (!confirm(`Xóa từ “${word.word_en}”?`)) return;
+  try {
+    await api(`/words/${word.id}`, { method: 'DELETE' });
+    showToast('Đã xóa từ vựng.');
+    loadWords();
+    loadOverview();
+  } catch (error) { showError(error); }
+}
+
 function openQuestionDialog(question = null) {
   const form = $('#question-form');
   form.reset();
@@ -330,11 +368,34 @@ $('#main-nav').addEventListener('click', (event) => {
 $('#user-search').addEventListener('input', debounce(loadUsers, 250));
 $('#word-search').addEventListener('input', debounce(loadWords, 250));
 $('#word-level-filter').addEventListener('change', loadWords);
+$('#add-word-btn').addEventListener('click', () => openWordDialog());
 $('#question-search').addEventListener('input', debounce(loadVocabulary, 250));
 $('#zone-filter').addEventListener('change', loadVocabulary);
 $('#add-question-btn').addEventListener('click', () => openQuestionDialog());
 $('#add-pet-btn').addEventListener('click', () => openPetDialog());
 document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => $(`#${button.dataset.close}`).close()));
+
+$('#word-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const id = form.elements.id.value;
+  const payload = {
+    word_en: form.elements.word_en.value.trim(),
+    meaning_vi: form.elements.meaning_vi.value.trim(),
+    difficulty_level: Number(form.elements.difficulty_level.value),
+    category: form.elements.category.value.trim(),
+    phonetic: form.elements.phonetic.value.trim() || null,
+    audio_url: form.elements.audio_url.value.trim() || null,
+    image_url: form.elements.image_url.value.trim() || null
+  };
+  try {
+    await api(`/words${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+    $('#word-dialog').close();
+    showToast(id ? 'Đã cập nhật từ vựng.' : 'Đã thêm từ vựng.');
+    loadWords();
+    loadOverview();
+  } catch (error) { $('#word-form-error').textContent = error.message; }
+});
 
 $('#question-form').addEventListener('submit', async (event) => {
   event.preventDefault();

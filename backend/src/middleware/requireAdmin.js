@@ -1,7 +1,7 @@
 import { HttpError } from '../utils/httpError.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 
-export async function requireAdmin(request, _response, next) {
+export function requireAdmin(request, _response, next) {
   const authorization = request.get('authorization') ?? '';
   const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) {
@@ -10,7 +10,7 @@ export async function requireAdmin(request, _response, next) {
   }
 
   try {
-    const payload = await verifyAccessToken(match[1]);
+    const payload = verifyAccessToken(match[1]);
     if (payload.role !== 'admin') {
       next(new HttpError(403, 'Administrator access required.', 'forbidden'));
       return;

@@ -110,6 +110,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
         setPadding(padH, UiKit.dimen(context, R.dimen.space_sm), padH, UiKit.dimen(context, R.dimen.space_md))
     }
 
+<<<<<<< HEAD
     val runnerLives = 3
     val runnerScore = 0
     val questionGenerator = RunnerQuestionGenerator(viewModel.words)
@@ -128,6 +129,22 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
                     true,
                     Gravity.CENTER
                 )
+=======
+    page.addView(
+        UiKit.topBar(
+            context,
+            "🏁 Vocabulary Run",
+            "‹ Quit",
+            {
+                viewModel.saveRunnerProgressOnExit()
+                navigate("arcade")
+            },
+            UiKit.pill(
+                context,
+                "${viewModel.runnerDistance} m",
+                UiKit.color(context, R.color.zone_green_soft),
+                UiKit.color(context, R.color.zone_green_text)
+>>>>>>> vanminh-cloud
             )
             addView(
                 UiKit.text(
@@ -226,7 +243,11 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
         addView(
             UiKit.pill(
                 context,
+<<<<<<< HEAD
                 "⭐ $runnerScore",
+=======
+                "🏆 Best: ${viewModel.runnerBestDistance} m",
+>>>>>>> vanminh-cloud
                 UiKit.color(context, R.color.brand_gold_soft),
                 UiKit.color(context, R.color.status_warning_text)
             ).apply {
