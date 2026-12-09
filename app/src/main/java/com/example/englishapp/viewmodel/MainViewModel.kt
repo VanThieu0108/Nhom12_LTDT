@@ -24,13 +24,10 @@ import com.example.englishapp.model.ShopEgg
 import com.example.englishapp.model.StartIncubatorResult
 import com.example.englishapp.model.User
 import com.example.englishapp.model.Word
-<<<<<<< HEAD
 import org.json.JSONObject
-=======
 import org.json.JSONArray
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
->>>>>>> TrongMinh
 import kotlin.random.Random
 
 class MainViewModel : ViewModel() {
@@ -1547,19 +1544,6 @@ class MainViewModel : ViewModel() {
             notifyVocabularyChanged()
             return false
         }
-<<<<<<< HEAD
-        if (meteorInput == meteorTarget) {
-            score += 20
-            user = user.copy(coins = user.coins + 10)
-            feedback = "Meteor destroyed! +10 coins"
-            meteorInput = ""
-            activeWordIndex = (activeWordIndex + 1) % words.size
-            if (ApiClient.hasToken() && score > lastSubmittedMeteorScore) {
-                lastSubmittedMeteorScore = score
-                submitMinigameScore("meteor", score, 0)
-            }
-            return true
-=======
 
         meteorRevealedLetters.add(selected)
         meteorShotAnimationVersion = METEOR_SHOT_ANIMATION_IDS.incrementAndGet()
@@ -1612,7 +1596,6 @@ class MainViewModel : ViewModel() {
                 user = user.copy(coins = user.coins + METEOR_STAGE_BONUS_COINS)
                 feedback += " · Wave milestone bonus +$METEOR_STAGE_BONUS_COINS coins!"
             }
->>>>>>> TrongMinh
         }
         notifyVocabularyChanged()
         return meteorRoundWon
