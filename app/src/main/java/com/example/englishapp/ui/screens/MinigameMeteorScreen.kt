@@ -672,7 +672,10 @@ fun MinigameMeteorScreen(context: Context, viewModel: MainViewModel, navigate: (
     }
     page.addView(UiKit.row(context, 8).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(UiKit.button(context, "Quit", 0xFF343E67.toInt(), UiKit.WHITE) { navigate("arcade") })
+        addView(UiKit.button(context, "Quit", 0xFF343E67.toInt(), UiKit.WHITE) {
+            viewModel.saveMeteorProgressOnExit()
+            navigate("arcade")
+        })
         addView(UiKit.text(context, "🚀 Meteor Defense", 18, UiKit.WHITE, true, Gravity.CENTER), LinearLayout.LayoutParams(0, -2, 1f))
         addView(UiKit.text(context, "⭐ ${viewModel.meteorRunScore}", 14, UiKit.GOLD, true))
     })

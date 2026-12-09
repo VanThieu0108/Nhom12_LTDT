@@ -32,7 +32,6 @@ class AppNavigation(private val activity: AppCompatActivity) {
             insets
         }
         bottomNavigation = activity.findViewById(R.id.bottomNavigationView)
-        bottomNavigation.itemIconTintList = null
         val navHost = activity.supportFragmentManager
             .findFragmentById(R.id.nav_host) as NavHostFragment
         navController = navHost.navController
@@ -44,6 +43,9 @@ class AppNavigation(private val activity: AppCompatActivity) {
         mainViewModel.initializeReadingProgress(activity)
         mainViewModel.initializeWritingProgress(activity)
         mainViewModel.loadVocabulary()
+        if (authViewModel.savedExplorerName(activity) != null) {
+            mainViewModel.syncCloudData()
+        }
         navController.addOnDestinationChangedListener { _, destination, _ ->
             updateBottomNavigation(destination.id)
         }
@@ -51,7 +53,10 @@ class AppNavigation(private val activity: AppCompatActivity) {
     }
 
     fun navigateTo(route: String, zone: String? = null) {
-        if (route == ROUTE_LOGIN) authViewModel.logout(activity)
+        if (route == ROUTE_LOGIN) {
+            authViewModel.logout(activity)
+            mainViewModel.resetCloudSession()
+        }
         val routeId = when {
             route == ROUTE_HOME -> R.id.nav_islands
             route == ROUTE_PETS -> R.id.nav_pets
@@ -165,22 +170,30 @@ class AppNavigation(private val activity: AppCompatActivity) {
             }
         }
         return when (route) {
-            ROUTE_LOGIN -> com.example.englishapp.ui.screens.LoginScreen(activity, { name, pin ->
-                val error = authViewModel.login(activity, name, pin)
-                if (error == null) mainViewModel.updateExplorerName(name)
-                error
+            ROUTE_LOGIN -> com.example.englishapp.ui.screens.LoginScreen(activity, { name, pin, callback ->
+                authViewModel.login(activity, name, pin) { error ->
+                    if (error == null) {
+                        mainViewModel.updateExplorerName(name)
+                        mainViewModel.syncCloudData()
+                    }
+                    callback(error)
+                }
             }, navigate)
-            ROUTE_REGISTER -> com.example.englishapp.ui.screens.RegisterScreen(activity, { name, pin, confirm ->
-                val error = authViewModel.register(activity, name, pin, confirm)
-                if (error == null) mainViewModel.updateExplorerName(name)
-                error
+            ROUTE_REGISTER -> com.example.englishapp.ui.screens.RegisterScreen(activity, { name, pin, confirm, callback ->
+                authViewModel.register(activity, name, pin, confirm) { error ->
+                    if (error == null) {
+                        mainViewModel.updateExplorerName(name)
+                        mainViewModel.syncCloudData()
+                    }
+                    callback(error)
+                }
             }, navigate)
             ROUTE_LISTENING -> com.example.englishapp.ui.screens.ListeningGameScreen(activity, mainViewModel, navigate)
             ROUTE_HOME -> com.example.englishapp.ui.screens.HomeScreen(activity, mainViewModel, navigate)
             ROUTE_READING -> com.example.englishapp.ui.screens.ReadingGameScreen(activity, mainViewModel, navigate)
             ROUTE_SPEAKING -> com.example.englishapp.ui.screens.SpeakingGameScreen(activity, mainViewModel, navigate)
             ROUTE_WRITING -> com.example.englishapp.ui.screens.WritingGameScreen(activity, mainViewModel, navigate)
-            ROUTE_ARCADE -> com.example.englishapp.ui.screens.ArcadeScreen(activity, navigate)
+            ROUTE_ARCADE -> com.example.englishapp.ui.screens.ArcadeScreen(activity, mainViewModel, navigate)
             ROUTE_MATCH_LEVELS -> com.example.englishapp.ui.screens.MatchLevelMapScreen(activity, mainViewModel, navigate)
             ROUTE_MATCH -> com.example.englishapp.ui.screens.MinigameMatchScreen(activity, mainViewModel, navigate)
             ROUTE_RUNNER -> com.example.englishapp.ui.screens.MinigameRunnerScreen(activity, mainViewModel, navigate)

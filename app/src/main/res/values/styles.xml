@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.EnglishApp.BottomNavigation" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@color/nav_bar_bg</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.EnglishApp.BottomNavigation.Indicator</item>
+        <item name="itemIconTint">@color/nav_item_tint</item>
+        <item name="itemTextColor">@color/nav_item_tint</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.EnglishApp.NavLabelActive</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.EnglishApp.NavLabelInactive</item>
+        <item name="elevation">10dp</item>
+    </style>
+
+    <style name="Widget.EnglishApp.BottomNavigation.Indicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/nav_indicator</item>
+    </style>
+
+    <style name="TextAppearance.EnglishApp.NavLabelActive" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">sans-serif-rounded</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="TextAppearance.EnglishApp.NavLabelInactive" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">sans-serif-rounded</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+</resources>

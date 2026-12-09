@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Surfaces & Text (Dark) -->
+    <color name="bg_canvas">#0F1724</color>
+    <color name="surface_card">#182334</color>
+    <color name="surface_elevated">#213047</color>
+    <color name="surface_input">#1D2B40</color>
+    <color name="surface_divider">#2A3B54</color>
+    <color name="card_border">#283952</color>
+    <color name="input_border">#324663</color>
+
+    <color name="text_primary">#ECF3FB</color>
+    <color name="text_secondary">#9EB3C9</color>
+    <color name="text_muted">#748AA1</color>
+
+    <!-- Brand & Zones (Dark adapted) -->
+    <color name="brand_gold">#FFCA3A</color>
+    <color name="brand_gold_end">#FF9624</color>
+    <color name="brand_gold_soft">#3B2E12</color>
+    <color name="on_brand_gold">#1C2B3A</color>
+
+    <color name="zone_blue">#4BA6FF</color>
+    <color name="zone_blue_end">#2D82E6</color>
+    <color name="zone_blue_soft">#162E4A</color>
+    <color name="zone_blue_border">#284B75</color>
+    <color name="zone_blue_text">#7BC1FF</color>
+
+    <color name="zone_green">#38CE89</color>
+    <color name="zone_green_end">#23A86C</color>
+    <color name="zone_green_soft">#133528</color>
+    <color name="zone_green_text">#6EE7B0</color>
+
+    <color name="zone_orange">#FF9757</color>
+    <color name="zone_orange_end">#E8742E</color>
+    <color name="zone_orange_soft">#3A2315</color>
+    <color name="zone_orange_text">#FFB482</color>
+
+    <color name="zone_purple">#9B7EFF</color>
+    <color name="zone_purple_end">#7757EB</color>
+    <color name="zone_purple_soft">#261E47</color>
+    <color name="zone_purple_text">#C0AEFF</color>
+
+    <!-- Semantic Status -->
+    <color name="status_error_bg">#3A1620</color>
+    <color name="status_error_border">#7A293C</color>
+    <color name="status_error_text">#FDA4AF</color>
+
+    <color name="status_success_bg">#123626</color>
+    <color name="status_success_text">#6EE7B7</color>
+
+    <color name="status_warning_bg">#3A2C12</color>
+    <color name="status_warning_text">#FCD34D</color>
+
+    <!-- Locked / Neutral -->
+    <color name="locked_surface">#223044</color>
+    <color name="locked_text">#6E849C</color>
+
+    <!-- Bottom Navigation -->
+    <color name="nav_bar_bg">#141E2E</color>
+    <color name="nav_indicator">#1F3450</color>
+    <color name="nav_active">#66B3FF</color>
+    <color name="nav_inactive">#7F95AB</color>
+
+    <!-- Auth Backdrop -->
+    <color name="auth_grad_top">#101C2E</color>
+    <color name="auth_grad_mid">#142136</color>
+    <color name="auth_grad_bottom">#0F1724</color>
+
+    <!-- Minigames -->
+    <color name="meteor_space_bg">#0B1122</color>
+    <color name="meteor_card_bg">#192342</color>
+    <color name="meteor_key_bg">#26335C</color>
+    <color name="meteor_text_muted">#AEBBE3</color>
+    <color name="match_trail_idle">#32445E</color>
+
+    <!-- Runner Minigame -->
+    <color name="runner_sky_top">#102038</color>
+    <color name="runner_sky_bottom">#1B3354</color>
+    <color name="runner_cloud">#33A8C8EB</color>
+    <color name="runner_ground_top">#122921</color>
+    <color name="runner_ground_bottom">#0D1F19</color>
+    <color name="runner_grass">#122B22</color>
+    <color name="runner_road">#1D2A3F</color>
+    <color name="runner_road_edge">#5C789C</color>
+    <color name="runner_guardrail">#2563A8</color>
+    <color name="runner_guardrail_highlight">#5CA8F5</color>
+    <color name="runner_lane_dash">#637FA3</color>
+    <color name="runner_bird_body">#4BA6FF</color>
+    <color name="runner_bird_blue_light">#82C8FF</color>
+    <color name="runner_bird_blue_dark">#2478D9</color>
+    <color name="runner_bird_belly">#C7E6FF</color>
+    <color name="runner_bird_shine">#88FFFFFF</color>
+    <color name="runner_bird_wing">#2566B8</color>
+    <color name="runner_bird_beak">#FFCA3A</color>
+    <color name="runner_bird_eye">#162B40</color>
+    <color name="runner_bird_shadow">#66000000</color>
+    <color name="runner_gate_bg">#24344D</color>
+    <color name="runner_gate_border">#4BA6FF</color>
+    <color name="runner_gate_border_left">#4BA6FF</color>
+    <color name="runner_gate_border_mid">#9B7EFF</color>
+    <color name="runner_gate_border_right">#2DD4BF</color>
+    <color name="runner_gate_pillar">#2D82E6</color>
+    <color name="runner_gate_shadow">#55000000</color>
+    <color name="runner_gate_text">#ECF3FB</color>
+    <color name="runner_pause_scrim">#B30B1122</color>
+</resources>

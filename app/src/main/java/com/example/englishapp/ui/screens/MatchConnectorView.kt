@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -14,6 +15,9 @@ class MatchConnectorView(
     private val matchedIndices: Set<Int>,
     private val wrongKeys: Set<String>
 ) : View(context) {
+    private val matchedColor = UiKit.color(context, R.color.zone_green)
+    private val wrongColor = UiKit.color(context, R.color.status_error_text)
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -29,7 +33,7 @@ class MatchConnectorView(
                 canvas,
                 pairIndex,
                 rightOrder.indexOf(pairIndex),
-                MATCHED_LINE,
+                matchedColor,
                 UiKit.dp(context, 4).toFloat()
             )
         }
@@ -43,7 +47,7 @@ class MatchConnectorView(
                     canvas,
                     englishIndex,
                     rightOrder.indexOf(vietnameseIndex),
-                    WRONG_LINE,
+                    wrongColor,
                     UiKit.dp(context, 4).toFloat()
                 )
             }
@@ -83,7 +87,5 @@ class MatchConnectorView(
         const val ROW_HEIGHT_DP = 54
         const val ROW_GAP_DP = 8
         const val CENTER_GAP_DP = 34
-        private const val MATCHED_LINE = 0xFF31A66A.toInt()
-        private const val WRONG_LINE = 0xFFE44855.toInt()
     }
 }

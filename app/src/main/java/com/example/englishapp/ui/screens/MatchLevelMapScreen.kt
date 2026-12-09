@@ -2,12 +2,14 @@ package com.example.englishapp.ui.screens
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -16,31 +18,62 @@ fun MatchLevelMapScreen(
     viewModel: MainViewModel,
     navigate: (String) -> Unit
 ): View {
+    val padH = UiKit.dimen(context, R.dimen.space_lg)
     val page = UiKit.column(context, 12).apply {
-        setPadding(UiKit.dp(context, 16), UiKit.dp(context, 12), UiKit.dp(context, 16), UiKit.dp(context, 20))
+        setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
     }
-    page.addView(UiKit.button(context, "‹  Arcade", UiKit.WHITE, UiKit.PURPLE) {
-        navigate("arcade")
-    }, LinearLayout.LayoutParams(-2, -2))
-    page.addView(UiKit.text(context, "Word Match Trail", 25, UiKit.INK, true))
-    page.addView(UiKit.text(
-        context,
-        "Finish each level to unlock the next one.",
-        14,
-        UiKit.MUTED
-    ))
-    page.addView(UiKit.row(context, 8).apply {
-        addView(UiKit.pill(context, "✅ ${viewModel.completedMatchLevels.size} completed", 0xFFE1F5E9.toInt(), UiKit.GREEN))
-        addView(UiKit.pill(context, "🔓 Level ${viewModel.unlockedMatchLevel} unlocked", 0xFFFFF1CE.toInt(), 0xFF9A6900.toInt()))
+
+    page.addView(UiKit.topBar(context, "Word Match Trail", "‹ Arcade", { navigate("arcade") }))
+
+    page.addView(UiKit.card(context, padding = 16).apply {
+        addView(UiKit.text(context, "50 Word Match Stages", 21, UiKit.textPrimary(context), true))
+        addView(UiKit.text(context, "Finish each level to unlock the next one.", 13, UiKit.textSecondary(context)))
+        addView(UiKit.row(context, 8).apply {
+            addView(
+                UiKit.pill(
+                    context,
+                    "✅ ${viewModel.completedMatchLevels.size} / ${MainViewModel.MATCH_LEVEL_COUNT} done",
+                    UiKit.color(context, R.color.status_success_bg),
+                    UiKit.color(context, R.color.status_success_text)
+                )
+            )
+            addView(
+                UiKit.pill(
+                    context,
+                    "🔓 Level ${viewModel.unlockedMatchLevel}",
+                    UiKit.color(context, R.color.status_warning_bg),
+                    UiKit.color(context, R.color.status_warning_text)
+                )
+            )
+        })
+        addView(
+            UiKit.progressBar(
+                context,
+                viewModel.completedMatchLevels.size.toFloat() / MainViewModel.MATCH_LEVEL_COUNT,
+                UiKit.color(context, R.color.zone_blue)
+            )
+        )
     })
 
     val rowHeight = UiKit.dp(context, LEVEL_ROW_HEIGHT_DP)
     val trailHeight = rowHeight * MainViewModel.MATCH_LEVEL_COUNT
     val trail = FrameLayout(context)
     trail.addView(
-        MatchLevelPathView(context, viewModel.completedMatchLevels.maxOrNull() ?: 0),
+        MatchLevelPathView(
+            context,
+            viewModel.completedMatchLevels.maxOrNull() ?: 0,
+            UiKit.color(context, R.color.zone_green),
+            UiKit.color(context, R.color.match_trail_idle)
+        ),
         FrameLayout.LayoutParams(-1, trailHeight)
     )
+
+    val completedBg = UiKit.color(context, R.color.zone_green)
+    val unlockedBg = UiKit.color(context, R.color.brand_gold)
+    val unlockedFg = UiKit.color(context, R.color.on_brand_gold)
+    val lockedBg = UiKit.color(context, R.color.locked_surface)
+    val lockedFg = UiKit.color(context, R.color.locked_text)
+
     val levelRows = UiKit.column(context)
     repeat(MainViewModel.MATCH_LEVEL_COUNT) { index ->
         val level = index + 1
@@ -58,27 +91,24 @@ fun MatchLevelMapScreen(
                     unlocked -> "★\n$level"
                     else -> "🔒\n$level"
                 }
-                val node = UiKit.button(
-                    context,
-                    label,
-                    when {
-                        complete -> 0xFF38B574.toInt()
-                        unlocked -> UiKit.GOLD
-                        else -> 0xFFE2E9EF.toInt()
-                    },
-                    if (unlocked) UiKit.WHITE else UiKit.MUTED
-                ) {
+                val bg = when {
+                    complete -> completedBg
+                    unlocked -> unlockedBg
+                    else -> lockedBg
+                }
+                val fg = when {
+                    complete -> Color.WHITE
+                    unlocked -> unlockedFg
+                    else -> lockedFg
+                }
+                val node = UiKit.button(context, label, bg, fg) {
                     if (viewModel.selectMatchLevel(context, level)) navigate("match")
                 }.apply {
                     textSize = 14f
                     setPadding(UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4), UiKit.dp(context, 4))
                     isEnabled = unlocked
                     alpha = if (unlocked) 1f else 0.8f
-                    UiKit.background(this, when {
-                        complete -> 0xFF38B574.toInt()
-                        unlocked -> UiKit.GOLD
-                        else -> 0xFFE2E9EF.toInt()
-                    }, 36)
+                    UiKit.applyRippleSurface(this, bg, if (unlocked && !complete) Color.WHITE else bg, 32, 2)
                 }
                 cell.addView(node, FrameLayout.LayoutParams(
                     UiKit.dp(context, LEVEL_NODE_SIZE_DP),
@@ -104,7 +134,9 @@ private fun levelLane(index: Int): Int = when (index % 4) {
 
 private class MatchLevelPathView(
     context: Context,
-    private val completedLevel: Int
+    private val completedLevel: Int,
+    private val completedColor: Int,
+    private val idleColor: Int
 ) : View(context) {
     private val pathPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -128,7 +160,7 @@ private class MatchLevelPathView(
                     width * end.second, end.first
                 )
             }
-            pathPaint.color = if (index + 1 <= completedLevel) 0xFF38B574.toInt() else 0xFFD8E1E9.toInt()
+            pathPaint.color = if (index + 1 <= completedLevel) completedColor else idleColor
             canvas.drawPath(path, pathPaint)
         }
     }

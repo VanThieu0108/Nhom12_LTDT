@@ -6,12 +6,26 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.ViewModel
+import com.example.englishapp.data.ApiClient
+import com.example.englishapp.data.ArenaRepository
+import com.example.englishapp.data.MinigameRepository
+import com.example.englishapp.data.PetRepository
+import com.example.englishapp.data.UserProgressRepository
 import com.example.englishapp.data.VocabularyRepository
+import com.example.englishapp.model.ActiveIncubator
+import com.example.englishapp.model.BuyEggResult
 import com.example.englishapp.model.GameScore
+import com.example.englishapp.model.HatchPetResult
+import com.example.englishapp.model.LeaderboardPlayer
+import com.example.englishapp.model.MinigameRecord
 import com.example.englishapp.model.Pet
+import com.example.englishapp.model.QuickMatchResult
+import com.example.englishapp.model.ShopEgg
+import com.example.englishapp.model.StartIncubatorResult
 import com.example.englishapp.model.User
 import com.example.englishapp.model.Word
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
@@ -313,6 +327,50 @@ class MainViewModel : ViewModel() {
     )
         private set
 
+    var shopEggs: List<ShopEgg> = listOf(
+        ShopEgg("common", "Trứng Thường", 50, 300, mapOf("common" to 70, "rare" to 25, "epic" to 4, "legendary" to 1), "Trứng cỏ mùa xuân tươi tắn, thích hợp cho các nhà thám hiểm mới."),
+        ShopEgg("rare", "Trứng Hiếm", 150, 1800, mapOf("common" to 20, "rare" to 55, "epic" to 20, "legendary" to 5), "Trứng hoàng gia lấp lánh ánh kim, tỏa ra hào quang ấm áp."),
+        ShopEgg("epic", "Trứng Sử Thi", 400, 7200, mapOf("common" to 5, "rare" to 20, "epic" to 55, "legendary" to 20), "Trứng ma thuật vũ trụ huyền bí, mang linh hồn rồng thần & kỳ lân.")
+    )
+        private set
+    var eggInventory: Map<String, Int> = mapOf("common" to 0, "rare" to 0, "epic" to 0)
+        private set
+    var activeIncubator: ActiveIncubator? = null
+        private set
+    var isPetLoading = false
+        private set
+    var hasLoadedPetState = false
+        private set
+    var petActionInProgress = false
+        private set
+    var petErrorMessage: String? = null
+        private set
+
+    var minigameRecords: Map<String, MinigameRecord> = emptyMap()
+        private set
+    var isMinigameRecordsLoading = false
+        private set
+    var hasLoadedMinigameRecords = false
+        private set
+    private var lastSubmittedRunnerDistance = 0
+    private var lastSubmittedMeteorScore = 0
+
+    var leaderboardPlayers: List<LeaderboardPlayer> = emptyList()
+        private set
+    var isLeaderboardLoading = false
+        private set
+    var hasLoadedLeaderboard = false
+        private set
+    var leaderboardError: String? = null
+        private set
+
+    var latestBattleResult: QuickMatchResult? = null
+        private set
+    var isBattleLoading = false
+        private set
+    var battleError: String? = null
+        private set
+
     fun updateExplorerName(name: String) {
         if (name.isNotBlank()) user = user.copy(explorerName = name)
     }
@@ -381,7 +439,7 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         val prompt = speakingPrompt(level, item.wordEn)
                         Word(
                             english = prompt.first,
@@ -442,6 +500,7 @@ class MainViewModel : ViewModel() {
         } else {
             feedback = "$speakingCorrectCount/$SPEAKING_QUESTIONS_PER_LEVEL completed. Try this level again!"
         }
+        submitProgressComplete("speaking", selectedSpeakingLevel, speakingCorrectCount, SPEAKING_QUESTIONS_PER_LEVEL)
         notifyVocabularyChanged()
     }
 
@@ -499,13 +558,14 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         val distractors = vocabulary.asSequence()
                             .filter { it.wordEn != item.wordEn && it.meaningVi != item.meaningVi }
                             .map { it.meaningVi }
                             .distinct()
-                            .take(READING_MAX_DISTRACTORS)
                             .toList()
+                            .shuffled()
+                            .take(READING_MAX_DISTRACTORS)
                         val passage = readingPassage(level, item.wordEn)
                         Word(
                             english = item.wordEn,
@@ -565,6 +625,7 @@ class MainViewModel : ViewModel() {
         } else {
             feedback = "You got $readingCorrectCount/$READING_QUESTIONS_PER_LEVEL. Try this level again!"
         }
+        submitProgressComplete("reading", selectedReadingLevel, readingCorrectCount, READING_QUESTIONS_PER_LEVEL)
         notifyVocabularyChanged()
     }
 
@@ -628,7 +689,7 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         val baseWord = item.wordEn.substringAfterLast(' ').substringAfterLast('-')
                         val target = if (level >= 41) "I can read $baseWord" else item.wordEn
                         val hint = if (level >= 41) {
@@ -691,6 +752,7 @@ class MainViewModel : ViewModel() {
         } else {
             feedback = "You got $writingCorrectCount/$WRITING_QUESTIONS_PER_LEVEL. Try this level again!"
         }
+        submitProgressComplete("writing", writingAttemptLevel, writingCorrectCount, WRITING_QUESTIONS_PER_LEVEL)
         notifyVocabularyChanged()
     }
 
@@ -732,7 +794,7 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.mapIndexed { index, item ->
+                    words = vocabulary.shuffled().mapIndexed { index, item ->
                         Word(
                             english = item.wordEn,
                             vietnamese = item.meaningVi,
@@ -740,8 +802,9 @@ class MainViewModel : ViewModel() {
                                 .filter { it.wordEn != item.wordEn }
                                 .map { it.wordEn }
                                 .distinct()
-                                .take(listeningDistractorCount(level))
-                                .toList(),
+                                .toList()
+                                .shuffled()
+                                .take(listeningDistractorCount(level)),
                             scrambledLetters = item.wordEn.toList().shuffled(Random(index + level))
                         )
                     }
@@ -787,6 +850,7 @@ class MainViewModel : ViewModel() {
         } else {
             feedback = "You got ${listeningCorrectCount}/${LISTENING_QUESTIONS_PER_LEVEL}. Try this level again!"
         }
+        submitProgressComplete("listening", selectedListeningLevel, listeningCorrectCount, LISTENING_QUESTIONS_PER_LEVEL)
         notifyVocabularyChanged()
     }
 
@@ -961,9 +1025,9 @@ class MainViewModel : ViewModel() {
                         offlineMatchWords.drop(localOffset).take(MATCH_PAIR_COUNT)
                     }
                 )
-                matchPairs = stageWords.take(MATCH_PAIR_COUNT)
+                matchPairs = stageWords.shuffled().take(MATCH_PAIR_COUNT)
                 matchRightOrder = (0 until MATCH_PAIR_COUNT)
-                    .shuffled(Random(gameLevel * 97 + 31))
+                    .shuffled()
                 matchStageLoadedFor = gameLevel
                 vocabularyMessage = if (result.isSuccess) {
                     "8 pairs · level $gameLevel"
@@ -1012,6 +1076,13 @@ class MainViewModel : ViewModel() {
                 unlockedMatchLevel = (completedMatchLevels.maxOrNull()?.plus(1) ?: 1)
                     .coerceAtMost(MATCH_LEVEL_COUNT)
                 persistMatchProgress()
+                submitProgressComplete("match", matchGameLevel, MATCH_PAIR_COUNT, MATCH_PAIR_COUNT)
+                submitMinigameScore(
+                    gameType = "word_match",
+                    points = MATCH_PAIR_COUNT * 10,
+                    distance = 0,
+                    metadata = JSONObject().put("level", matchGameLevel)
+                )
             }
             notifyVocabularyChanged()
             return true
@@ -1473,7 +1544,6 @@ class MainViewModel : ViewModel() {
             notifyVocabularyChanged()
             return false
         }
-
         meteorRevealedLetters.add(selected)
         meteorShotAnimationVersion = METEOR_SHOT_ANIMATION_IDS.incrementAndGet()
         meteorHintedLetters.remove(selected)
@@ -1613,6 +1683,10 @@ class MainViewModel : ViewModel() {
         }
         lastGameScore = GameScore(name, score, true)
         user = user.copy(experience = user.experience + 20)
+        if (name == "Vocabulary Run" && ApiClient.hasToken()) {
+            lastSubmittedRunnerDistance = runnerDistance
+            submitMinigameScore("runner", score, runnerDistance)
+        }
     }
 
     fun hatchEgg(): Pet? {
@@ -1626,6 +1700,350 @@ class MainViewModel : ViewModel() {
     fun awardBattleCoins() {
         user = user.copy(coins = user.coins + 10)
         score += 10
+    }
+
+    fun syncCloudData() {
+        if (!ApiClient.hasToken()) return
+        UserProgressRepository.fetchMe { result ->
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess { remoteUser ->
+                    user = remoteUser
+                    notifyVocabularyChanged()
+                }.onFailure { error ->
+                    Log.w(TAG, "Failed to fetch /api/v1/users/me", error)
+                }
+            }
+        }
+        UserProgressRepository.fetchProgress { result ->
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess { snapshot ->
+                    snapshot.user?.let { user = it }
+                    snapshot.zones["listening"]?.let { z ->
+                        completedListeningLevels = z.completedLevels
+                        unlockedListeningLevel = z.unlockedLevel.coerceIn(1, LISTENING_LEVEL_COUNT)
+                        selectedListeningLevel = unlockedListeningLevel
+                        listeningPreferences?.edit()
+                            ?.putString(KEY_LISTENING_COMPLETED, completedListeningLevels.sorted().joinToString(","))
+                            ?.apply()
+                    }
+                    snapshot.zones["speaking"]?.let { z ->
+                        completedSpeakingLevels = z.completedLevels
+                        unlockedSpeakingLevel = z.unlockedLevel.coerceIn(1, SPEAKING_LEVEL_COUNT)
+                        selectedSpeakingLevel = unlockedSpeakingLevel
+                        speakingPreferences?.edit()
+                            ?.putString(KEY_SPEAKING_COMPLETED, completedSpeakingLevels.sorted().joinToString(","))
+                            ?.apply()
+                    }
+                    snapshot.zones["reading"]?.let { z ->
+                        completedReadingLevels = z.completedLevels
+                        unlockedReadingLevel = z.unlockedLevel.coerceIn(1, READING_LEVEL_COUNT)
+                        selectedReadingLevel = unlockedReadingLevel
+                        readingPreferences?.edit()
+                            ?.putString(KEY_READING_COMPLETED, completedReadingLevels.sorted().joinToString(","))
+                            ?.apply()
+                    }
+                    snapshot.zones["writing"]?.let { z ->
+                        completedWritingLevels = z.completedLevels
+                        unlockedWritingLevel = z.unlockedLevel.coerceIn(1, WRITING_LEVEL_COUNT)
+                        selectedWritingLevel = unlockedWritingLevel
+                        writingPreferences?.edit()
+                            ?.putString(KEY_WRITING_COMPLETED, completedWritingLevels.sorted().joinToString(","))
+                            ?.apply()
+                    }
+                    snapshot.zones["match"]?.let { z ->
+                        completedMatchLevels = z.completedLevels
+                        unlockedMatchLevel = z.unlockedLevel.coerceIn(1, MATCH_LEVEL_COUNT)
+                        matchGameLevel = unlockedMatchLevel
+                        persistMatchProgress()
+                    }
+                    notifyVocabularyChanged()
+                }.onFailure { error ->
+                    Log.w(TAG, "Failed to fetch /api/v1/progress", error)
+                }
+            }
+        }
+        loadMinigameRecords()
+        loadPetState()
+        loadLeaderboard()
+    }
+
+    fun resetCloudSession() {
+        hasLoadedPetState = false
+        hasLoadedMinigameRecords = false
+        hasLoadedLeaderboard = false
+        latestBattleResult = null
+        battleError = null
+        leaderboardError = null
+        petErrorMessage = null
+        eggInventory = mapOf("common" to 0, "rare" to 0, "epic" to 0)
+        activeIncubator = null
+        minigameRecords = emptyMap()
+        leaderboardPlayers = emptyList()
+        lastSubmittedRunnerDistance = 0
+        lastSubmittedMeteorScore = 0
+        user = User("Smart Explorer")
+    }
+
+    private fun submitProgressComplete(
+        zone: String,
+        level: Int,
+        correctCount: Int,
+        totalQuestions: Int
+    ) {
+        if (!ApiClient.hasToken()) return
+        UserProgressRepository.completeProgress(zone, level, correctCount, totalQuestions) { result ->
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess { res ->
+                    res.user?.let { user = it }
+                    when (res.zone) {
+                        "listening" -> if (res.passed) {
+                            completedListeningLevels = completedListeningLevels + res.level
+                            unlockedListeningLevel = res.unlockedLevel.coerceIn(1, LISTENING_LEVEL_COUNT)
+                            listeningPreferences?.edit()
+                                ?.putString(KEY_LISTENING_COMPLETED, completedListeningLevels.sorted().joinToString(","))
+                                ?.apply()
+                        }
+                        "speaking" -> if (res.passed) {
+                            completedSpeakingLevels = completedSpeakingLevels + res.level
+                            unlockedSpeakingLevel = res.unlockedLevel.coerceIn(1, SPEAKING_LEVEL_COUNT)
+                            speakingPreferences?.edit()
+                                ?.putString(KEY_SPEAKING_COMPLETED, completedSpeakingLevels.sorted().joinToString(","))
+                                ?.apply()
+                        }
+                        "reading" -> if (res.passed) {
+                            completedReadingLevels = completedReadingLevels + res.level
+                            unlockedReadingLevel = res.unlockedLevel.coerceIn(1, READING_LEVEL_COUNT)
+                            readingPreferences?.edit()
+                                ?.putString(KEY_READING_COMPLETED, completedReadingLevels.sorted().joinToString(","))
+                                ?.apply()
+                        }
+                        "writing" -> if (res.passed) {
+                            completedWritingLevels = completedWritingLevels + res.level
+                            unlockedWritingLevel = res.unlockedLevel.coerceIn(1, WRITING_LEVEL_COUNT)
+                            selectedWritingLevel = unlockedWritingLevel
+                            writingPreferences?.edit()
+                                ?.putString(KEY_WRITING_COMPLETED, completedWritingLevels.sorted().joinToString(","))
+                                ?.apply()
+                        }
+                        "match" -> if (res.passed) {
+                            completedMatchLevels = completedMatchLevels + res.level
+                            unlockedMatchLevel = res.unlockedLevel.coerceIn(1, MATCH_LEVEL_COUNT)
+                            persistMatchProgress()
+                        }
+                    }
+                    notifyVocabularyChanged()
+                }.onFailure { error ->
+                    Log.w(TAG, "Failed to sync progress for $zone level $level", error)
+                }
+            }
+        }
+    }
+
+    fun ensureMinigameRecordsLoaded() {
+        if (!ApiClient.hasToken() || hasLoadedMinigameRecords || isMinigameRecordsLoading) return
+        loadMinigameRecords()
+    }
+
+    fun loadMinigameRecords() {
+        if (!ApiClient.hasToken()) return
+        isMinigameRecordsLoading = true
+        MinigameRepository.fetchRecords { result ->
+            Handler(Looper.getMainLooper()).post {
+                isMinigameRecordsLoading = false
+                result.onSuccess { records ->
+                    hasLoadedMinigameRecords = true
+                    minigameRecords = records
+                    records["runner"]?.let {
+                        runnerBestDistance = maxOf(runnerBestDistance, it.bestDistance)
+                    }
+                    notifyVocabularyChanged()
+                }.onFailure { error ->
+                    Log.w(TAG, "Failed to fetch minigame records", error)
+                }
+            }
+        }
+    }
+
+    fun submitMinigameScore(
+        gameType: String,
+        points: Int,
+        distance: Int = 0,
+        metadata: JSONObject = JSONObject()
+    ) {
+        if (!ApiClient.hasToken()) return
+        MinigameRepository.submitScore(gameType, points, distance, metadata) { result ->
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess {
+                    loadMinigameRecords()
+                }.onFailure { error ->
+                    Log.w(TAG, "Failed to submit $gameType score", error)
+                }
+            }
+        }
+    }
+
+    fun saveRunnerProgressOnExit() {
+        if (!ApiClient.hasToken()) return
+        if (runnerDistance > 0 && runnerDistance != lastSubmittedRunnerDistance) {
+            lastSubmittedRunnerDistance = runnerDistance
+            submitMinigameScore("runner", score, runnerDistance)
+        }
+    }
+
+    fun saveMeteorProgressOnExit() {
+        if (!ApiClient.hasToken()) return
+        if (score > 0 && score != lastSubmittedMeteorScore) {
+            lastSubmittedMeteorScore = score
+            submitMinigameScore("meteor", score, 0)
+        }
+    }
+
+    fun ensurePetStateLoaded() {
+        if (!ApiClient.hasToken() || hasLoadedPetState || isPetLoading) return
+        loadPetState()
+    }
+
+    fun loadPetState() {
+        if (!ApiClient.hasToken()) return
+        isPetLoading = true
+        petErrorMessage = null
+        PetRepository.fetchState { result ->
+            Handler(Looper.getMainLooper()).post {
+                isPetLoading = false
+                result.onSuccess { state ->
+                    hasLoadedPetState = true
+                    user = user.copy(coins = state.coins)
+                    if (state.shopEggs.isNotEmpty()) shopEggs = state.shopEggs
+                    eggInventory = state.eggInventory
+                    activeIncubator = state.activeIncubator
+                    if (state.pets.isNotEmpty()) pets = state.pets
+                }.onFailure { error ->
+                    petErrorMessage = error.message
+                    Log.w(TAG, "Failed to fetch /api/v1/pets/state", error)
+                }
+                notifyVocabularyChanged()
+            }
+        }
+    }
+
+    fun buyEgg(eggType: String, onFinished: (Result<BuyEggResult>) -> Unit) {
+        if (!ApiClient.hasToken()) {
+            onFinished(Result.failure(IllegalStateException("Vui lòng đăng nhập để mua trứng.")))
+            return
+        }
+        if (petActionInProgress) return
+        petActionInProgress = true
+        PetRepository.buyEgg(eggType, 1) { result ->
+            Handler(Looper.getMainLooper()).post {
+                petActionInProgress = false
+                result.onSuccess { bought ->
+                    user = user.copy(coins = bought.coins)
+                    eggInventory = bought.eggInventory
+                    notifyVocabularyChanged()
+                }
+                onFinished(result)
+            }
+        }
+    }
+
+    fun startIncubator(eggType: String, onFinished: (Result<StartIncubatorResult>) -> Unit) {
+        if (!ApiClient.hasToken()) {
+            onFinished(Result.failure(IllegalStateException("Vui lòng đăng nhập để ấp trứng.")))
+            return
+        }
+        if (petActionInProgress) return
+        petActionInProgress = true
+        PetRepository.startIncubator(eggType) { result ->
+            Handler(Looper.getMainLooper()).post {
+                petActionInProgress = false
+                result.onSuccess { started ->
+                    activeIncubator = started.incubator
+                    eggInventory = started.eggInventory
+                    notifyVocabularyChanged()
+                }
+                onFinished(result)
+            }
+        }
+    }
+
+    fun hatchIncubator(onFinished: (Result<HatchPetResult>) -> Unit) {
+        if (!ApiClient.hasToken()) {
+            onFinished(Result.failure(IllegalStateException("Vui lòng đăng nhập để mở trứng.")))
+            return
+        }
+        if (petActionInProgress) return
+        petActionInProgress = true
+        val incubatorId = activeIncubator?.id
+        PetRepository.hatchIncubator(incubatorId) { result ->
+            Handler(Looper.getMainLooper()).post {
+                petActionInProgress = false
+                result.onSuccess { hatched ->
+                    activeIncubator = null
+                    pets = pets.map { existing ->
+                        if (existing.id == hatched.pet.id || existing.name == hatched.pet.name) {
+                            hatched.pet
+                        } else {
+                            existing
+                        }
+                    }
+                    loadPetState()
+                }
+                onFinished(result)
+            }
+        }
+    }
+
+    fun ensureLeaderboardLoaded() {
+        if (hasLoadedLeaderboard || isLeaderboardLoading) return
+        loadLeaderboard()
+    }
+
+    fun loadLeaderboard() {
+        isLeaderboardLoading = true
+        leaderboardError = null
+        ArenaRepository.fetchLeaderboard(20) { result ->
+            Handler(Looper.getMainLooper()).post {
+                isLeaderboardLoading = false
+                result.onSuccess { snapshot ->
+                    hasLoadedLeaderboard = true
+                    leaderboardPlayers = snapshot.players
+                    user = user.copy(
+                        rank = snapshot.myRank ?: user.rank,
+                        trophyPoints = snapshot.myTrophyPoints ?: user.trophyPoints
+                    )
+                }.onFailure { error ->
+                    leaderboardError = error.message
+                    Log.w(TAG, "Failed to fetch leaderboard", error)
+                }
+                notifyVocabularyChanged()
+            }
+        }
+    }
+
+    fun triggerQuickMatch() {
+        if (!ApiClient.hasToken()) {
+            battleError = "Vui lòng đăng nhập để tham gia 1v1 Battle."
+            notifyVocabularyChanged()
+            return
+        }
+        if (isBattleLoading) return
+        isBattleLoading = true
+        battleError = null
+        latestBattleResult = null
+        notifyVocabularyChanged()
+        ArenaRepository.quickMatch { result ->
+            Handler(Looper.getMainLooper()).post {
+                isBattleLoading = false
+                result.onSuccess { match ->
+                    latestBattleResult = match
+                    match.user?.let { user = it }
+                    loadLeaderboard()
+                }.onFailure { error ->
+                    battleError = error.message ?: "Không thể ghép trận lúc này."
+                }
+                notifyVocabularyChanged()
+            }
+        }
     }
 
     companion object {
