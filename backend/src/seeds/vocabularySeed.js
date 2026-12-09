@@ -1,97 +1,32 @@
-export const VOCABULARY_SEED = [
-  // Level 1 - Basic everyday words (30 words)
-  { word_en: 'Apple', meaning_vi: 'Quả táo', phonetic: '/ˈæp.əl/', difficulty_level: 1, category: 'Fruits' },
-  { word_en: 'Banana', meaning_vi: 'Quả chuối', phonetic: '/bəˈnɑː.nə/', difficulty_level: 1, category: 'Fruits' },
-  { word_en: 'Orange', meaning_vi: 'Quả cam', phonetic: '/ˈɒr.ɪndʒ/', difficulty_level: 1, category: 'Fruits' },
-  { word_en: 'Grape', meaning_vi: 'Quả nho', phonetic: '/ɡreɪp/', difficulty_level: 1, category: 'Fruits' },
-  { word_en: 'Mango', meaning_vi: 'Quả xoài', phonetic: '/ˈmæŋ.ɡəʊ/', difficulty_level: 1, category: 'Fruits' },
-  { word_en: 'Cat', meaning_vi: 'Con mèo', phonetic: '/kæt/', difficulty_level: 1, category: 'Animals' },
-  { word_en: 'Dog', meaning_vi: 'Con chó', phonetic: '/dɒɡ/', difficulty_level: 1, category: 'Animals' },
-  { word_en: 'Bird', meaning_vi: 'Con chim', phonetic: '/bɜːd/', difficulty_level: 1, category: 'Animals' },
-  { word_en: 'Fish', meaning_vi: 'Con cá', phonetic: '/fɪʃ/', difficulty_level: 1, category: 'Animals' },
-  { word_en: 'Duck', meaning_vi: 'Con vịt', phonetic: '/dʌk/', difficulty_level: 1, category: 'Animals' },
-  { word_en: 'Cow', meaning_vi: 'Con bò', phonetic: '/kaʊ/', difficulty_level: 1, category: 'Animals' },
-  { word_en: 'Pig', meaning_vi: 'Con lợn', phonetic: '/pɪɡ/', difficulty_level: 1, category: 'Animals' },
-  { word_en: 'Sun', meaning_vi: 'Mặt trời', phonetic: '/sʌn/', difficulty_level: 1, category: 'Nature' },
-  { word_en: 'Moon', meaning_vi: 'Mặt trăng', phonetic: '/muːn/', difficulty_level: 1, category: 'Nature' },
-  { word_en: 'Star', meaning_vi: 'Ngôi sao', phonetic: '/stɑːr/', difficulty_level: 1, category: 'Nature' },
-  { word_en: 'Tree', meaning_vi: 'Cái cây', phonetic: '/triː/', difficulty_level: 1, category: 'Nature' },
-  { word_en: 'Rain', meaning_vi: 'Cơn mưa', phonetic: '/reɪn/', difficulty_level: 1, category: 'Nature' },
-  { word_en: 'Red', meaning_vi: 'Màu đỏ', phonetic: '/red/', difficulty_level: 1, category: 'Colors' },
-  { word_en: 'Blue', meaning_vi: 'Màu xanh dương', phonetic: '/bluː/', difficulty_level: 1, category: 'Colors' },
-  { word_en: 'Green', meaning_vi: 'Màu xanh lá', phonetic: '/ɡriːn/', difficulty_level: 1, category: 'Colors' },
-  { word_en: 'Yellow', meaning_vi: 'Màu vàng', phonetic: '/ˈjel.əʊ/', difficulty_level: 1, category: 'Colors' },
-  { word_en: 'White', meaning_vi: 'Màu trắng', phonetic: '/waɪt/', difficulty_level: 1, category: 'Colors' },
-  { word_en: 'Black', meaning_vi: 'Màu đen', phonetic: '/blæk/', difficulty_level: 1, category: 'Colors' },
-  { word_en: 'Book', meaning_vi: 'Quyển sách', phonetic: '/bʊk/', difficulty_level: 1, category: 'School' },
-  { word_en: 'Pen', meaning_vi: 'Cái bút mực', phonetic: '/pen/', difficulty_level: 1, category: 'School' },
-  { word_en: 'Milk', meaning_vi: 'Sữa', phonetic: '/mɪlk/', difficulty_level: 1, category: 'Food' },
-  { word_en: 'Cake', meaning_vi: 'Bánh ngọt', phonetic: '/keɪk/', difficulty_level: 1, category: 'Food' },
-  { word_en: 'Water', meaning_vi: 'Nước', phonetic: '/ˈwɔː.tər/', difficulty_level: 1, category: 'Food' },
-  { word_en: 'Mom', meaning_vi: 'Mẹ', phonetic: '/mɒm/', difficulty_level: 1, category: 'Family' },
-  { word_en: 'Dad', meaning_vi: 'Bố', phonetic: '/dæd/', difficulty_level: 1, category: 'Family' },
+import { readFileSync } from 'node:fs';
+import { csvObjects } from '../utils/csv.js';
 
-  // Level 2 - Elementary vocabulary (30 words)
-  { word_en: 'Rabbit', meaning_vi: 'Con thỏ', phonetic: '/ˈræb.ɪt/', difficulty_level: 2, category: 'Animals' },
-  { word_en: 'Tiger', meaning_vi: 'Con hổ', phonetic: '/ˈtaɪ.ɡər/', difficulty_level: 2, category: 'Animals' },
-  { word_en: 'Lion', meaning_vi: 'Con sư tử', phonetic: '/ˈlaɪ.ən/', difficulty_level: 2, category: 'Animals' },
-  { word_en: 'Monkey', meaning_vi: 'Con khỉ', phonetic: '/ˈmʌŋ.ki/', difficulty_level: 2, category: 'Animals' },
-  { word_en: 'Frog', meaning_vi: 'Con ếch', phonetic: '/frɒɡ/', difficulty_level: 2, category: 'Animals' },
-  { word_en: 'Bear', meaning_vi: 'Con gấu', phonetic: '/beər/', difficulty_level: 2, category: 'Animals' },
-  { word_en: 'Lemon', meaning_vi: 'Quả chanh', phonetic: '/ˈlem.ən/', difficulty_level: 2, category: 'Fruits' },
-  { word_en: 'Peach', meaning_vi: 'Quả đào', phonetic: '/piːtʃ/', difficulty_level: 2, category: 'Fruits' },
-  { word_en: 'Pear', meaning_vi: 'Quả lê', phonetic: '/peər/', difficulty_level: 2, category: 'Fruits' },
-  { word_en: 'Cherry', meaning_vi: 'Quả anh đào', phonetic: '/ˈtʃer.i/', difficulty_level: 2, category: 'Fruits' },
-  { word_en: 'Cloud', meaning_vi: 'Đám mây', phonetic: '/klaʊd/', difficulty_level: 2, category: 'Nature' },
-  { word_en: 'River', meaning_vi: 'Dòng sông', phonetic: '/ˈrɪv.ər/', difficulty_level: 2, category: 'Nature' },
-  { word_en: 'Flower', meaning_vi: 'Bông hoa', phonetic: '/ˈflaʊ.ər/', difficulty_level: 2, category: 'Nature' },
-  { word_en: 'Wind', meaning_vi: 'Cơn gió', phonetic: '/wɪnd/', difficulty_level: 2, category: 'Nature' },
-  { word_en: 'Pencil', meaning_vi: 'Bút chì', phonetic: '/ˈpen.səl/', difficulty_level: 2, category: 'School' },
-  { word_en: 'Ruler', meaning_vi: 'Thước kẻ', phonetic: '/ˈruː.lər/', difficulty_level: 2, category: 'School' },
-  { word_en: 'Desk', meaning_vi: 'Bàn học', phonetic: '/desk/', difficulty_level: 2, category: 'School' },
-  { word_en: 'Chair', meaning_vi: 'Cái ghế', phonetic: '/tʃeər/', difficulty_level: 2, category: 'Home' },
-  { word_en: 'Table', meaning_vi: 'Cái bàn', phonetic: '/ˈteɪ.bəl/', difficulty_level: 2, category: 'Home' },
-  { word_en: 'Door', meaning_vi: 'Cánh cửa', phonetic: '/dɔːr/', difficulty_level: 2, category: 'Home' },
-  { word_en: 'Window', meaning_vi: 'Cửa sổ', phonetic: '/ˈwɪn.dəʊ/', difficulty_level: 2, category: 'Home' },
-  { word_en: 'Bread', meaning_vi: 'Bánh mì', phonetic: '/bred/', difficulty_level: 2, category: 'Food' },
-  { word_en: 'Rice', meaning_vi: 'Cơm', phonetic: '/raɪs/', difficulty_level: 2, category: 'Food' },
-  { word_en: 'Cheese', meaning_vi: 'Phô mai', phonetic: '/tʃiːz/', difficulty_level: 2, category: 'Food' },
-  { word_en: 'Sister', meaning_vi: 'Chị em gái', phonetic: '/ˈsɪs.tər/', difficulty_level: 2, category: 'Family' },
-  { word_en: 'Brother', meaning_vi: 'Anh em trai', phonetic: '/ˈbrʌð.ər/', difficulty_level: 2, category: 'Family' },
-  { word_en: 'Happy', meaning_vi: 'Vui vẻ', phonetic: '/ˈhæp.i/', difficulty_level: 2, category: 'Feelings' },
-  { word_en: 'Smile', meaning_vi: 'Mỉm cười', phonetic: '/smaɪl/', difficulty_level: 2, category: 'Actions' },
-  { word_en: 'Jump', meaning_vi: 'Nhảy lên', phonetic: '/dʒʌmp/', difficulty_level: 2, category: 'Actions' },
-  { word_en: 'Run', meaning_vi: 'Chạy', phonetic: '/rʌn/', difficulty_level: 2, category: 'Actions' },
+const CSV_PATH = new URL('../../data/vocabulary.csv', import.meta.url);
 
-  // Level 3 - Intermediate kids vocabulary (30 words)
-  { word_en: 'Elephant', meaning_vi: 'Con voi', phonetic: '/ˈel.ɪ.fənt/', difficulty_level: 3, category: 'Animals' },
-  { word_en: 'Giraffe', meaning_vi: 'Hươu cao cổ', phonetic: '/dʒɪˈrɑːf/', difficulty_level: 3, category: 'Animals' },
-  { word_en: 'Dolphin', meaning_vi: 'Cá heo', phonetic: '/ˈdɒl.fɪn/', difficulty_level: 3, category: 'Animals' },
-  { word_en: 'Penguin', meaning_vi: 'Chim cánh cụt', phonetic: '/ˈpeŋ.ɡwɪn/', difficulty_level: 3, category: 'Animals' },
-  { word_en: 'Turtle', meaning_vi: 'Con rùa', phonetic: '/ˈtɜː.təl/', difficulty_level: 3, category: 'Animals' },
-  { word_en: 'Butterfly', meaning_vi: 'Con bướm', phonetic: '/ˈbʌt.ə.flaɪ/', difficulty_level: 3, category: 'Animals' },
-  { word_en: 'Pineapple', meaning_vi: 'Quả dứa', phonetic: '/ˈpaɪnˌæp.əl/', difficulty_level: 3, category: 'Fruits' },
-  { word_en: 'Strawberry', meaning_vi: 'Quả dâu tây', phonetic: '/ˈstrɔː.bər.i/', difficulty_level: 3, category: 'Fruits' },
-  { word_en: 'Watermelon', meaning_vi: 'Quả dưa hấu', phonetic: '/ˈwɔː.tə.mel.ən/', difficulty_level: 3, category: 'Fruits' },
-  { word_en: 'Coconut', meaning_vi: 'Quả dừa', phonetic: '/ˈkəʊ.kə.nʌt/', difficulty_level: 3, category: 'Fruits' },
-  { word_en: 'Mountain', meaning_vi: 'Ngọn núi', phonetic: '/ˈmaʊn.tɪn/', difficulty_level: 3, category: 'Nature' },
-  { word_en: 'Ocean', meaning_vi: 'Đại dương', phonetic: '/ˈəʊ.ʃən/', difficulty_level: 3, category: 'Nature' },
-  { word_en: 'Forest', meaning_vi: 'Khu rừng', phonetic: '/ˈfɒr.ɪst/', difficulty_level: 3, category: 'Nature' },
-  { word_en: 'Rainbow', meaning_vi: 'Cầu vồng', phonetic: '/ˈreɪn.bəʊ/', difficulty_level: 3, category: 'Nature' },
-  { word_en: 'Island', meaning_vi: 'Hòn đảo', phonetic: '/ˈaɪ.lənd/', difficulty_level: 3, category: 'Nature' },
-  { word_en: 'Backpack', meaning_vi: 'Ba lô', phonetic: '/ˈbæk.pæk/', difficulty_level: 3, category: 'School' },
-  { word_en: 'Notebook', meaning_vi: 'Quyển vở', phonetic: '/ˈnəʊt.bʊk/', difficulty_level: 3, category: 'School' },
-  { word_en: 'Library', meaning_vi: 'Thư viện', phonetic: '/ˈlaɪ.brər.i/', difficulty_level: 3, category: 'School' },
-  { word_en: 'Teacher', meaning_vi: 'Giáo viên', phonetic: '/ˈtiː.tʃər/', difficulty_level: 3, category: 'School' },
-  { word_en: 'Bedroom', meaning_vi: 'Phòng ngủ', phonetic: '/ˈbed.ruːm/', difficulty_level: 3, category: 'Home' },
-  { word_en: 'Kitchen', meaning_vi: 'Nhà bếp', phonetic: '/ˈkɪtʃ.ən/', difficulty_level: 3, category: 'Home' },
-  { word_en: 'Garden', meaning_vi: 'Khu vườn', phonetic: '/ˈɡɑː.dən/', difficulty_level: 3, category: 'Home' },
-  { word_en: 'Blanket', meaning_vi: 'Cái chăn', phonetic: '/ˈblæŋ.kɪt/', difficulty_level: 3, category: 'Home' },
-  { word_en: 'Sandwich', meaning_vi: 'Bánh mì kẹp', phonetic: '/ˈsæn.wɪdʒ/', difficulty_level: 3, category: 'Food' },
-  { word_en: 'Noodles', meaning_vi: 'Mì sợi', phonetic: '/ˈnuː.dəlz/', difficulty_level: 3, category: 'Food' },
-  { word_en: 'Friend', meaning_vi: 'Bạn bè', phonetic: '/frend/', difficulty_level: 3, category: 'Family' },
-  { word_en: 'Explore', meaning_vi: 'Khám phá', phonetic: '/ɪkˈsplɔːr/', difficulty_level: 3, category: 'Actions' },
-  { word_en: 'Listen', meaning_vi: 'Lắng nghe', phonetic: '/ˈlɪs.ən/', difficulty_level: 3, category: 'Actions' },
-  { word_en: 'Speak', meaning_vi: 'Nói chuyện', phonetic: '/spiːk/', difficulty_level: 3, category: 'Actions' },
-  { word_en: 'Write', meaning_vi: 'Viết chữ', phonetic: '/raɪt/', difficulty_level: 3, category: 'Actions' }
-];
+export function loadVocabularySeedFromCsv(csvPath = CSV_PATH) {
+  const text = readFileSync(csvPath, 'utf8');
+  const rows = csvObjects(text, ['word_en', 'meaning_vi', 'difficulty_level', 'category']);
+
+  return rows.map((row, index) => {
+    const wordEn = String(row.word_en ?? '').trim();
+    const meaningVi = String(row.meaning_vi ?? '').trim();
+    const category = String(row.category ?? '').trim();
+    const difficultyLevel = Number(row.difficulty_level);
+
+    if (!wordEn || !meaningVi || !category || !Number.isInteger(difficultyLevel) || difficultyLevel < 1 || difficultyLevel > 100) {
+      throw new Error(`Invalid vocabulary CSV row ${index + 2}`);
+    }
+
+    return {
+      word_en: wordEn,
+      meaning_vi: meaningVi,
+      phonetic: row.phonetic ? String(row.phonetic).trim() : null,
+      audio_url: row.audio_url ? String(row.audio_url).trim() : null,
+      image_url: row.image_url ? String(row.image_url).trim() : null,
+      difficulty_level: difficultyLevel,
+      category
+    };
+  });
+}
+
+export const VOCABULARY_SEED = loadVocabularySeedFromCsv();
