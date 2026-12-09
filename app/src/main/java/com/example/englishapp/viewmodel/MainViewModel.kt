@@ -42,6 +42,16 @@ class MainViewModel : ViewModel() {
         private set
     var runnerReachedMilestones: Set<Int> = emptySet()
         private set
+    var runnerStreak = 0
+        private set
+    var runnerExtraTimeNextRound = 0
+        private set
+    var runnerScoreMultiplierAnswers = 0
+        private set
+    var runnerRoundTimeLimit = RUNNER_ANSWER_SECONDS
+        private set
+    var runnerRewardMessage = ""
+        private set
     var activeRunnerIndex = 0
         private set
     var runnerSecondsRemaining = 10
@@ -71,13 +81,26 @@ class MainViewModel : ViewModel() {
     private var runnerPool: List<Word> = runnerFallbackPool
     private var runnerRoundOptions: List<String> = listOf("Cat", "Dog", "Apple")
     private var runnerRoundId = 0
+    private var runnerUsedWordIndices = mutableSetOf(0)
+    val runnerBiomeIndex: Int
+        get() = (runnerDistance / RUNNER_BIOME_DISTANCE) % RUNNER_BIOMES.size
+    val runnerBiomeName: String
+        get() = RUNNER_BIOMES[runnerBiomeIndex].first
+    val runnerBiomeEmoji: String
+        get() = RUNNER_BIOMES[runnerBiomeIndex].second
+    val runnerBiomeColor: Int
+        get() = RUNNER_BIOMES[runnerBiomeIndex].third
     val runnerCurrentWord: Word
         get() = runnerPool.getOrNull(activeRunnerIndex) ?: runnerFallbackPool.first()
     val runnerOptions: List<String> get() = runnerRoundOptions
     val runnerCorrectLane: Int
         get() = runnerOptions.indexOf(runnerCurrentWord.english)
     val isRunnerGameOver: Boolean
-        get() = runnerDistance >= RUNNER_FINISH_DISTANCE || hearts <= 0
+        get() = hearts <= 0
+    val runnerDifficulty: Int
+        get() = 1 + runnerDistance / RUNNER_DIFFICULTY_DISTANCE
+    val runnerNextMilestone: Int
+        get() = (runnerDistance / RUNNER_MILESTONE_DISTANCE + 1) * RUNNER_MILESTONE_DISTANCE
     var meteorInput = ""
         private set
     var activeWordIndex = 0
@@ -748,6 +771,7 @@ class MainViewModel : ViewModel() {
                     }
                     runnerPool = (words + runnerFallbackPool)
                         .distinctBy { it.english.lowercase() }
+                    runnerUsedWordIndices.clear()
                     activeRunnerIndex = Random.nextInt(runnerPool.size)
                     prepareRunnerRound()
                     activeWordIndex = 0
@@ -1137,18 +1161,43 @@ class MainViewModel : ViewModel() {
         val roundId = runnerRoundId
         runnerRoundResolved = false
         runnerLastAnswerCorrect = null
-        runnerSecondsRemaining = RUNNER_ANSWER_SECONDS
+        val baseTime = (RUNNER_ANSWER_SECONDS - runnerDistance / RUNNER_DIFFICULTY_DISTANCE)
+            .coerceAtLeast(RUNNER_MIN_ANSWER_SECONDS)
+        runnerRoundTimeLimit = baseTime + runnerExtraTimeNextRound
+        runnerSecondsRemaining = runnerRoundTimeLimit
+        runnerExtraTimeNextRound = 0
+        runnerRewardMessage = ""
         runnerLane = 1
 
         val answer = runnerCurrentWord.english
-        val distractors = runnerPool.asSequence()
+        val distractorCandidates = runnerPool.asSequence()
             .map { it.english }
             .filter { it != answer }
             .distinct()
-            .take(2)
             .toList()
+        val similarCandidates = when {
+            runnerDifficulty >= RUNNER_LOOKALIKE_WORDS_DIFFICULTY -> {
+                val sameFirstLetter = distractorCandidates.filter {
+                    it.firstOrNull()?.equals(answer.first(), ignoreCase = true) == true
+                }
+                if (sameFirstLetter.size >= 2) sameFirstLetter else distractorCandidates
+            }
+            runnerDifficulty >= RUNNER_SIMILAR_WORDS_DIFFICULTY -> distractorCandidates
+            else -> emptyList()
+        }
+        val distractors = if (similarCandidates.isNotEmpty()) {
+            similarCandidates
+                .sortedBy { kotlin.math.abs(it.length - answer.length) }
+                .take(2)
+                .let { closest ->
+                    if (closest.size == 2) closest else (closest + distractorCandidates).distinct().take(2)
+                }
+        } else {
+            distractorCandidates.shuffled(Random(activeRunnerIndex + runnerDistance)).take(2)
+        }
         runnerRoundOptions = (distractors + answer)
             .shuffled(Random(activeRunnerIndex * 31 + runnerDistance + 7))
+        runnerUsedWordIndices.add(activeRunnerIndex)
         notifyVocabularyChanged()
         prepareRunnerCountdown(roundId)
     }
@@ -1162,12 +1211,14 @@ class MainViewModel : ViewModel() {
                 runnerRoundResolved = true
                 runnerLastAnswerCorrect = false
                 hearts = (hearts - 1).coerceAtLeast(0)
+                runnerStreak = 0
+                runnerDistance += RUNNER_DISTANCE_PER_ROUND
+                runnerBestDistance = maxOf(runnerBestDistance, runnerDistance)
                 runnerSecondsRemaining = 0
-                feedback = "Hết 10 giây! Không trả lời được — mất 1 mạng."
+                feedback = "Hết giờ! Không trả lời được — mất 1 mạng."
                 if (isRunnerGameOver) completeGame("Vocabulary Run")
                 notifyVocabularyChanged()
             } else {
-                notifyVocabularyChanged()
                 prepareRunnerCountdown(roundId)
             }
         }, 1_000)
@@ -1178,29 +1229,45 @@ class MainViewModel : ViewModel() {
         runnerRoundId += 1
         runnerSecondsRemaining = 0
         runnerLane = lane.coerceIn(0, 2)
-        runnerDistance = (runnerDistance + 25).coerceAtMost(RUNNER_FINISH_DISTANCE)
+        runnerDistance += RUNNER_DISTANCE_PER_ROUND
         runnerBestDistance = maxOf(runnerBestDistance, runnerDistance)
         val correct = runnerLane == runnerCorrectLane
         runnerLastAnswerCorrect = correct
         runnerRoundResolved = true
         if (correct) {
-            score += 10
+            runnerStreak += 1
+            val multiplier = if (runnerScoreMultiplierAnswers > 0) 2 else 1
+            score += 10 * multiplier
+            if (runnerScoreMultiplierAnswers > 0) runnerScoreMultiplierAnswers -= 1
             user = user.copy(coins = user.coins + 2)
-            feedback = "Correct gate! +10 points"
-            val milestone = listOf(100, 200, 300).firstOrNull {
-                runnerDistance >= it && it !in runnerReachedMilestones
+            feedback = "Correct gate! +${10 * multiplier} points${if (multiplier > 1) " · x2 bonus" else ""}"
+            runnerRewardMessage = when (Random.nextInt(2)) {
+                0 -> {
+                    runnerExtraTimeNextRound += RUNNER_EXTRA_TIME_REWARD_SECONDS
+                    "⏱️ Bonus! +${RUNNER_EXTRA_TIME_REWARD_SECONDS}s on your next question!"
+                }
+                else -> {
+                    runnerScoreMultiplierAnswers = RUNNER_MULTIPLIER_ANSWER_COUNT
+                    "✨ Bonus! Double points on your next $RUNNER_MULTIPLIER_ANSWER_COUNT correct answers!"
+                }
             }
+            if (runnerStreak % RUNNER_STREAK_REWARD_INTERVAL == 0) {
+                val streakReward = 5
+                user = user.copy(coins = user.coins + streakReward)
+                feedback = "🔥 ${runnerStreak} in a row! +$streakReward bonus coins!"
+            }
+            val milestone = ((runnerDistance / RUNNER_MILESTONE_DISTANCE) * RUNNER_MILESTONE_DISTANCE)
+                .takeIf { it > 0 && it !in runnerReachedMilestones }
             if (milestone != null) {
                 runnerReachedMilestones = runnerReachedMilestones + milestone
-                val reward = when (milestone) {
-                    100 -> 5
-                    200 -> 10
-                    else -> 20
-                }
+                val reward = RUNNER_MILESTONE_BASE_REWARD + milestone / RUNNER_MILESTONE_DISTANCE
                 user = user.copy(coins = user.coins + reward)
-                feedback = "Milestone $milestone m! +$reward coins 🎉"
+                feedback = "$feedback  ·  Milestone $milestone m! +$reward coins 🎉"
             }
         } else {
+            runnerStreak = 0
+            runnerScoreMultiplierAnswers = 0
+            runnerExtraTimeNextRound = 0
             hearts = (hearts - 1).coerceAtLeast(0)
             feedback = "Wrong lane! The answer was ${runnerOptions[runnerCorrectLane]}."
         }
@@ -1209,13 +1276,13 @@ class MainViewModel : ViewModel() {
 
     fun continueRunner() {
         if (!runnerRoundResolved || isRunnerGameOver) return
-        var nextIndex = Random.nextInt(runnerPool.size)
-        if (runnerPool.size > 1) {
-            while (nextIndex == activeRunnerIndex) {
-                nextIndex = Random.nextInt(runnerPool.size)
-            }
+        val unusedIndices = runnerPool.indices.filter { it !in runnerUsedWordIndices }
+        if (unusedIndices.isEmpty()) {
+            runnerUsedWordIndices.clear()
+            runnerUsedWordIndices.add(activeRunnerIndex)
         }
-        activeRunnerIndex = nextIndex
+        val availableIndices = runnerPool.indices.filter { it !in runnerUsedWordIndices }
+        activeRunnerIndex = availableIndices.randomOrNull() ?: activeRunnerIndex
         runnerRoundResolved = false
         runnerLastAnswerCorrect = null
         feedback = ""
@@ -1226,15 +1293,20 @@ class MainViewModel : ViewModel() {
         runnerDistance = 0
         runnerLane = 1
         runnerReachedMilestones = emptySet()
+        runnerStreak = 0
+        runnerExtraTimeNextRound = 0
+        runnerScoreMultiplierAnswers = 0
+        runnerRewardMessage = ""
+        runnerUsedWordIndices = mutableSetOf()
         runnerPool = (runnerFallbackPool + words).distinctBy { it.english.lowercase() }
         activeRunnerIndex = Random.nextInt(runnerPool.size)
-        prepareRunnerRound()
         runnerRoundResolved = false
         runnerLastAnswerCorrect = null
         activeWordIndex = 0
         hearts = 3
         feedback = ""
         if (lastGameScore?.gameName == "Vocabulary Run") lastGameScore = null
+        prepareRunnerRound()
     }
 
     fun submitMeteorLetter(letter: Char): Boolean {
@@ -1314,7 +1386,23 @@ class MainViewModel : ViewModel() {
         private const val MATCH_PREFERENCES = "kids_english_match_progress"
         private const val KEY_MATCH_LEVEL = "match_game_level"
         private const val KEY_COMPLETED_MATCH_LEVELS = "completed_match_levels"
-        private const val RUNNER_FINISH_DISTANCE = 300
         private const val RUNNER_ANSWER_SECONDS = 10
+        private const val RUNNER_MIN_ANSWER_SECONDS = 4
+        private const val RUNNER_EXTRA_TIME_REWARD_SECONDS = 3
+        private const val RUNNER_MULTIPLIER_ANSWER_COUNT = 3
+        private const val RUNNER_MILESTONE_DISTANCE = 100
+        private const val RUNNER_MILESTONE_BASE_REWARD = 5
+        private const val RUNNER_DISTANCE_PER_ROUND = 25
+        private const val RUNNER_DIFFICULTY_DISTANCE = 100
+        private const val RUNNER_SIMILAR_WORDS_DIFFICULTY = 3
+        private const val RUNNER_LOOKALIKE_WORDS_DIFFICULTY = 7
+        private const val RUNNER_BIOME_DISTANCE = 75
+        private const val RUNNER_STREAK_REWARD_INTERVAL = 3
+        private val RUNNER_BIOMES = listOf(
+            Triple("Forest Trail", "🌲", 0xFFB8DCB0.toInt()),
+            Triple("Sunny Beach", "🏖️", 0xFFFFE6A6.toInt()),
+            Triple("Starry Space", "🌌", 0xFFBEB5F2.toInt()),
+            Triple("Candy Canyon", "🍭", 0xFFF9B5D0.toInt())
+        )
     }
 }

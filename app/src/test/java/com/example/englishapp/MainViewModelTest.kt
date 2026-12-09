@@ -74,6 +74,36 @@ class MainViewModelTest {
     }
 
     @Test
+    fun runnerShowsThreeUniqueChoicesAndKeepsThemStableAfterSelection() {
+        val viewModel = MainViewModel()
+        val choices = viewModel.runnerOptions
+
+        assertEquals(3, choices.size)
+        assertEquals(3, choices.distinct().size)
+        assertEquals(viewModel.runnerCurrentWord.english, choices[viewModel.runnerCorrectLane])
+
+        viewModel.moveRunner(viewModel.runnerCorrectLane)
+
+        assertTrue(viewModel.runnerLastAnswerCorrect == true)
+        assertEquals(choices, viewModel.runnerOptions)
+        assertTrue(viewModel.runnerRewardMessage.startsWith("⏱️ Bonus!") ||
+            viewModel.runnerRewardMessage.startsWith("✨ Bonus!"))
+    }
+
+    @Test
+    fun runnerHasNoFinishLineAtThreeHundredMetersAndDifficultyScalesWithDistance() {
+        val viewModel = MainViewModel()
+        val distance = MainViewModel::class.java.getDeclaredField("runnerDistance").apply {
+            isAccessible = true
+        }
+        distance.setInt(viewModel, 325)
+
+        assertFalse(viewModel.isRunnerGameOver)
+        assertEquals(4, viewModel.runnerDifficulty)
+        assertEquals(400, viewModel.runnerNextMilestone)
+    }
+
+    @Test
     fun hatchingUnlocksNextPet() {
         val viewModel = MainViewModel()
 
