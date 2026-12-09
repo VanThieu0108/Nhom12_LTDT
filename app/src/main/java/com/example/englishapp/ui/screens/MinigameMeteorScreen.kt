@@ -24,7 +24,10 @@ fun MinigameMeteorScreen(context: Context, viewModel: MainViewModel, navigate: (
 
     page.addView(UiKit.row(context, 8).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(UiKit.button(context, "‹ Quit", cardBg, Color.WHITE) { navigate("arcade") }.apply {
+        addView(UiKit.button(context, "‹ Quit", cardBg, Color.WHITE) {
+            viewModel.saveMeteorProgressOnExit()
+            navigate("arcade")
+        }.apply {
             UiKit.applyRippleSurface(this, cardBg, 0x33FFFFFF, 14)
         })
         addView(UiKit.text(context, "☄️ Meteor Spelling", 18, Color.WHITE, true, Gravity.CENTER), LinearLayout.LayoutParams(0, -2, 1f))

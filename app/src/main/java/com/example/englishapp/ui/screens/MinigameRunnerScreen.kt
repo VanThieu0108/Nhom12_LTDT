@@ -20,7 +20,10 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
             context,
             "🏁 Vocabulary Run",
             "‹ Quit",
-            { navigate("arcade") },
+            {
+                viewModel.saveRunnerProgressOnExit()
+                navigate("arcade")
+            },
             UiKit.pill(
                 context,
                 "${viewModel.runnerDistance} m",
@@ -35,7 +38,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
         addView(
             UiKit.pill(
                 context,
-                "🏆 Best: ${maxOf(1_500, viewModel.runnerBestDistance)} m",
+                "🏆 Best: ${viewModel.runnerBestDistance} m",
                 UiKit.color(context, R.color.brand_gold_soft),
                 UiKit.color(context, R.color.status_warning_text)
             ),

@@ -10,8 +10,10 @@ import android.view.View
 import android.widget.LinearLayout
 import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
+import com.example.englishapp.viewmodel.MainViewModel
 
 private data class ArcadeGameItem(
+    val gameType: String,
     val icon: String,
     val title: String,
     val description: String,
@@ -21,7 +23,9 @@ private data class ArcadeGameItem(
     val endColorRes: Int
 )
 
-fun ArcadeScreen(context: Context, navigate: (String) -> Unit): View {
+fun ArcadeScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
+    viewModel.ensureMinigameRecordsLoaded()
+
     val padH = UiKit.dimen(context, R.dimen.space_lg)
     val page = UiKit.column(context, 14).apply {
         setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
@@ -44,6 +48,7 @@ fun ArcadeScreen(context: Context, navigate: (String) -> Unit): View {
 
     val games = listOf(
         ArcadeGameItem(
+            gameType = "word_match",
             icon = "🧩",
             title = "Word Match",
             description = "Connect 8 English–Vietnamese pairs across 50 stages",
@@ -53,6 +58,7 @@ fun ArcadeScreen(context: Context, navigate: (String) -> Unit): View {
             endColorRes = R.color.zone_blue_end
         ),
         ArcadeGameItem(
+            gameType = "runner",
             icon = "🏃",
             title = "Vocabulary Run",
             description = "Dash into the matching English word gate",
@@ -62,6 +68,7 @@ fun ArcadeScreen(context: Context, navigate: (String) -> Unit): View {
             endColorRes = R.color.zone_green_end
         ),
         ArcadeGameItem(
+            gameType = "meteor",
             icon = "☄️",
             title = "Meteor Spelling",
             description = "Type letters fast to save the island",
@@ -73,6 +80,7 @@ fun ArcadeScreen(context: Context, navigate: (String) -> Unit): View {
     )
 
     games.forEach { game ->
+        val record = viewModel.minigameRecords[game.gameType]
         val card = UiKit.row(context, 12).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(UiKit.dp(context, 16), UiKit.dp(context, 18), UiKit.dp(context, 16), UiKit.dp(context, 18))
@@ -101,6 +109,14 @@ fun ArcadeScreen(context: Context, navigate: (String) -> Unit): View {
                     })
                 })
                 addView(UiKit.text(context, game.description, 12, 0xECFFFFFF.toInt()))
+                if (record != null) {
+                    val statLine = if (game.gameType == "runner") {
+                        "🏆 Best: ${record.bestScore} pts · ${record.bestDistance} m (${record.plays} plays)"
+                    } else {
+                        "🏆 Best: ${record.bestScore} pts (${record.plays} plays)"
+                    }
+                    addView(UiKit.text(context, statLine, 11, Color.WHITE, true))
+                }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(UiKit.text(context, "›", 26, Color.WHITE, true))
             isClickable = true

@@ -1,70 +1,298 @@
-import { z } from 'zod';
-import { withTransaction } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import { env } from '../config/env.js';
-import * as petModel from '../models/petModel.js';
-import * as incubatorModel from '../models/incubatorModel.js';
+import { pickRandomPetByDropRates } from '../services/petService.js';
 import { HttpError } from '../utils/httpError.js';
+import { isUuid, parseIntInRange, validationError } from '../utils/validation.js';
 
-export const incubateSchema = z.object({
-  eggType: z.enum(['common', 'rare', 'epic']).default('common')
-});
+const EGG_TYPES = new Set(['common', 'rare', 'epic']);
 
-const EGG_COST = { common: 50, rare: 100, epic: 200 };
-
-export async function collection(request, response) {
-  const [pets, incubators] = await Promise.all([
-    petModel.listPets(null, request.user.id),
-    incubatorModel.listForUser(null, request.user.id)
-  ]);
-  response.json({ pets, incubators });
+function formatEggInventory(rows) {
+  const inventory = { common: 0, rare: 0, epic: 0 };
+  for (const row of rows) {
+    if (row.egg_type in inventory) {
+      inventory[row.egg_type] = Number(row.quantity);
+    }
+  }
+  return inventory;
 }
 
-export async function startIncubation(request, response) {
-  const { eggType } = request.body;
-  const incubator = await withTransaction(async (client) => {
-    const user = await client.query('SELECT id, coins FROM users WHERE id = $1 FOR UPDATE', [request.user.id]);
-    if (!user.rowCount) throw new HttpError(404, 'Account not found.', 'user_not_found');
-    const existing = await client.query(
-      'SELECT id FROM incubators WHERE user_id = $1 AND claimed_at IS NULL',
+function formatIncubator(row) {
+  if (!row) return null;
+  const elapsed = Math.max(0, Number(row.elapsed_seconds ?? 0));
+  const duration = Number(row.hatch_duration_seconds);
+  const remaining = Math.max(0, duration - elapsed);
+  return {
+    id: row.id,
+    eggType: row.egg_type,
+    startTime: row.start_time,
+    hatchDurationSeconds: duration,
+    elapsedSeconds: elapsed,
+    remainingSeconds: remaining,
+    readyToHatch: remaining === 0
+  };
+}
+
+export async function getState(request, response) {
+  const [userRes, eggTypesRes, userEggsRes, activeIncubatorRes, petsRes] = await Promise.all([
+    query('SELECT coins FROM users WHERE id = $1 AND deleted_at IS NULL', [request.user.id]),
+    query('SELECT type, name, price, hatch_duration_seconds, drop_rates, description FROM egg_types ORDER BY price ASC'),
+    query('SELECT egg_type, quantity FROM user_eggs WHERE user_id = $1', [request.user.id]),
+    query(
+      `SELECT id, egg_type, start_time, hatch_duration_seconds,
+              EXTRACT(EPOCH FROM (NOW() - start_time))::int AS elapsed_seconds
+       FROM incubators
+       WHERE user_id = $1 AND claimed_at IS NULL
+       LIMIT 1`,
+      [request.user.id]
+    ),
+    query(
+      `SELECT p.id, p.name, p.title, p.species, p.emoji, p.rarity, p.image_url,
+              (up.id IS NOT NULL) AS unlocked,
+              COALESCE(up.quantity, 0)::int AS quantity,
+              up.acquired_at
+       FROM pets p
+       LEFT JOIN user_pets up ON up.pet_id = p.id AND up.user_id = $1
+       ORDER BY CASE p.rarity
+         WHEN 'common' THEN 1
+         WHEN 'rare' THEN 2
+         WHEN 'epic' THEN 3
+         ELSE 4
+       END, p.name`,
+      [request.user.id]
+    )
+  ]);
+
+  if (!userRes.rowCount) {
+    throw new HttpError(404, 'Account not found.', 'user_not_found');
+  }
+
+  response.json({
+    coins: Number(userRes.rows[0].coins),
+    shopEggs: eggTypesRes.rows.map((row) => ({
+      eggType: row.type,
+      name: row.name,
+      price: Number(row.price),
+      hatchDurationSeconds: env.INCUBATION_SECONDS_OVERRIDE ?? Number(row.hatch_duration_seconds),
+      dropRates: row.drop_rates,
+      description: row.description
+    })),
+    eggInventory: formatEggInventory(userEggsRes.rows),
+    activeIncubator: formatIncubator(activeIncubatorRes.rows[0] ?? null),
+    pets: petsRes.rows.map((pet) => ({
+      id: pet.id,
+      name: pet.name,
+      title: pet.title,
+      species: pet.species,
+      emoji: pet.emoji,
+      rarity: pet.rarity,
+      imageUrl: pet.image_url,
+      unlocked: pet.unlocked,
+      quantity: pet.quantity,
+      acquiredAt: pet.acquired_at
+    }))
+  });
+}
+
+export async function buyEgg(request, response) {
+  const eggType = typeof request.body?.eggType === 'string' ? request.body.eggType.trim().toLowerCase() : '';
+  if (!EGG_TYPES.has(eggType)) {
+    throw validationError('eggType must be one of: common, rare, epic.');
+  }
+  const quantity = parseIntInRange(request.body?.quantity, { min: 1, max: 99, fallback: 1, field: 'quantity' });
+
+  const result = await withTransaction(async (client) => {
+    const userRes = await client.query(
+      'SELECT id, coins FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
       [request.user.id]
     );
-    if (existing.rowCount) throw new HttpError(409, 'An egg is already incubating.', 'incubator_busy');
-    const cost = EGG_COST[eggType];
-    if (user.rows[0].coins < cost) throw new HttpError(409, 'Not enough coins for this egg.', 'insufficient_coins');
-    await client.query('UPDATE users SET coins = coins - $2, updated_at = NOW() WHERE id = $1', [request.user.id, cost]);
-    return incubatorModel.create(client, request.user.id, eggType, env.INCUBATION_SECONDS);
-  });
-  response.status(201).json({ incubator });
-}
+    if (!userRes.rowCount) {
+      throw new HttpError(404, 'Account not found.', 'user_not_found');
+    }
 
-export async function claimHatchedPet(request, response) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(request.params.id)) {
-    throw new HttpError(400, 'Invalid incubator ID.', 'invalid_incubator_id');
-  }
-  const pet = await withTransaction(async (client) => {
-    const incubator = await incubatorModel.getForUpdate(client, request.params.id, request.user.id);
-    if (!incubator) throw new HttpError(404, 'Incubator not found.', 'incubator_not_found');
-    if (incubator.claimed_at) throw new HttpError(409, 'This egg has already been claimed.', 'already_claimed');
-    if (incubator.elapsed_seconds < incubator.hatch_duration_seconds) {
-      throw new HttpError(409, 'This egg is still incubating.', 'not_ready', {
-        remainingSeconds: incubator.hatch_duration_seconds - incubator.elapsed_seconds
+    const eggTypeRes = await client.query(
+      'SELECT type, name, price FROM egg_types WHERE type = $1',
+      [eggType]
+    );
+    if (!eggTypeRes.rowCount) {
+      throw new HttpError(404, 'Egg type not found.', 'egg_not_found');
+    }
+
+    const totalCost = Number(eggTypeRes.rows[0].price) * quantity;
+    const currentCoins = Number(userRes.rows[0].coins);
+    if (currentCoins < totalCost) {
+      throw new HttpError(409, 'Not enough coins to buy this egg.', 'insufficient_coins', {
+        requiredCoins: totalCost,
+        currentCoins
       });
     }
-    const rarities = {
-      common: ['common', 'rare'],
-      rare: ['rare', 'epic'],
-      epic: ['epic', 'legendary']
-    };
-    const selected = await client.query(
-      `SELECT id, name, species, rarity, image_url FROM pets
-       WHERE rarity = ANY($1::text[]) ORDER BY random() LIMIT 1`,
-      [rarities[incubator.egg_type]]
+
+    const updatedUser = await client.query(
+      'UPDATE users SET coins = coins - $2, updated_at = NOW() WHERE id = $1 RETURNING coins',
+      [request.user.id, totalCost]
     );
-    if (!selected.rowCount) throw new Error('No pets configured for this egg rarity.');
-    const pet = selected.rows[0];
-    await incubatorModel.claim(client, incubator.id, pet.id);
-    const newlyUnlocked = await incubatorModel.addPetToInventory(client, request.user.id, pet.id);
-    return { ...pet, newlyUnlocked };
+
+    await client.query(
+      `INSERT INTO user_eggs (user_id, egg_type, quantity, updated_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (user_id, egg_type) DO UPDATE
+         SET quantity = user_eggs.quantity + EXCLUDED.quantity,
+             updated_at = NOW()`,
+      [request.user.id, eggType, quantity]
+    );
+
+    const invRes = await client.query('SELECT egg_type, quantity FROM user_eggs WHERE user_id = $1', [request.user.id]);
+
+    return {
+      eggType,
+      eggName: eggTypeRes.rows[0].name,
+      quantityPurchased: quantity,
+      totalCost,
+      coins: Number(updatedUser.rows[0].coins),
+      eggInventory: formatEggInventory(invRes.rows)
+    };
   });
-  response.json({ pet });
+
+  response.status(201).json(result);
+}
+
+export async function startIncubator(request, response) {
+  const eggType = typeof request.body?.eggType === 'string' ? request.body.eggType.trim().toLowerCase() : '';
+  if (!EGG_TYPES.has(eggType)) {
+    throw validationError('eggType must be one of: common, rare, epic.');
+  }
+
+  const result = await withTransaction(async (client) => {
+    const activeRes = await client.query(
+      'SELECT id FROM incubators WHERE user_id = $1 AND claimed_at IS NULL FOR UPDATE',
+      [request.user.id]
+    );
+    if (activeRes.rowCount) {
+      throw new HttpError(409, 'An egg is already incubating.', 'incubator_busy');
+    }
+
+    const ownedRes = await client.query(
+      'SELECT quantity FROM user_eggs WHERE user_id = $1 AND egg_type = $2 FOR UPDATE',
+      [request.user.id, eggType]
+    );
+    const ownedCount = Number(ownedRes.rows[0]?.quantity ?? 0);
+    if (ownedCount < 1) {
+      throw new HttpError(409, 'You do not have this egg in your inventory.', 'insufficient_eggs');
+    }
+
+    const eggTypeRes = await client.query(
+      'SELECT hatch_duration_seconds FROM egg_types WHERE type = $1',
+      [eggType]
+    );
+    const durationSeconds = env.INCUBATION_SECONDS_OVERRIDE ?? Number(eggTypeRes.rows[0].hatch_duration_seconds);
+
+    await client.query(
+      `UPDATE user_eggs
+       SET quantity = quantity - 1, updated_at = NOW()
+       WHERE user_id = $1 AND egg_type = $2`,
+      [request.user.id, eggType]
+    );
+
+    const createdRes = await client.query(
+      `INSERT INTO incubators (user_id, egg_type, start_time, hatch_duration_seconds)
+       VALUES ($1, $2, NOW(), $3)
+       RETURNING id, egg_type, start_time, hatch_duration_seconds, 0 AS elapsed_seconds`,
+      [request.user.id, eggType, durationSeconds]
+    );
+
+    const invRes = await client.query('SELECT egg_type, quantity FROM user_eggs WHERE user_id = $1', [request.user.id]);
+
+    return {
+      incubator: formatIncubator(createdRes.rows[0]),
+      eggInventory: formatEggInventory(invRes.rows)
+    };
+  });
+
+  response.status(201).json(result);
+}
+
+export async function hatchIncubator(request, response) {
+  const incubatorId = request.body?.incubatorId;
+  if (incubatorId !== undefined && incubatorId !== null && !isUuid(incubatorId)) {
+    throw validationError('Invalid incubatorId format.');
+  }
+
+  const result = await withTransaction(async (client) => {
+    const incubatorRes = incubatorId
+      ? await client.query(
+        `SELECT id, egg_type, start_time, hatch_duration_seconds, claimed_at,
+                EXTRACT(EPOCH FROM (NOW() - start_time))::int AS elapsed_seconds
+         FROM incubators
+         WHERE id = $1 AND user_id = $2
+         FOR UPDATE`,
+        [incubatorId, request.user.id]
+      )
+      : await client.query(
+        `SELECT id, egg_type, start_time, hatch_duration_seconds, claimed_at,
+                EXTRACT(EPOCH FROM (NOW() - start_time))::int AS elapsed_seconds
+         FROM incubators
+         WHERE user_id = $1 AND claimed_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [request.user.id]
+      );
+
+    if (!incubatorRes.rowCount) {
+      throw new HttpError(404, 'No active incubator found.', 'incubator_not_found');
+    }
+
+    const incubator = incubatorRes.rows[0];
+    if (incubator.claimed_at) {
+      throw new HttpError(409, 'This egg has already been hatched.', 'already_claimed');
+    }
+
+    const elapsed = Math.max(0, Number(incubator.elapsed_seconds));
+    const duration = Number(incubator.hatch_duration_seconds);
+    if (elapsed < duration) {
+      throw new HttpError(409, 'This egg is still incubating.', 'not_ready', {
+        remainingSeconds: duration - elapsed
+      });
+    }
+
+    const eggTypeRes = await client.query(
+      'SELECT drop_rates FROM egg_types WHERE type = $1',
+      [incubator.egg_type]
+    );
+    const dropRates = eggTypeRes.rows[0]?.drop_rates ?? { common: 100 };
+    const chosenPet = await pickRandomPetByDropRates(client, dropRates);
+
+    await client.query(
+      'UPDATE incubators SET claimed_at = NOW(), pet_id = $2 WHERE id = $1',
+      [incubator.id, chosenPet.id]
+    );
+
+    const inventoryRes = await client.query(
+      `INSERT INTO user_pets (user_id, pet_id, source, quantity)
+       VALUES ($1, $2, 'incubator', 1)
+       ON CONFLICT (user_id, pet_id) DO UPDATE
+         SET quantity = user_pets.quantity + 1
+       RETURNING quantity`,
+      [request.user.id, chosenPet.id]
+    );
+
+    const quantity = Number(inventoryRes.rows[0].quantity);
+
+    return {
+      incubatorId: incubator.id,
+      eggType: incubator.egg_type,
+      pet: {
+        id: chosenPet.id,
+        name: chosenPet.name,
+        title: chosenPet.title,
+        species: chosenPet.species,
+        emoji: chosenPet.emoji,
+        rarity: chosenPet.rarity,
+        imageUrl: chosenPet.image_url,
+        newlyUnlocked: quantity === 1,
+        quantity
+      }
+    };
+  });
+
+  response.json(result);
 }
