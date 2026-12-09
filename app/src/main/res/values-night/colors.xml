@@ -96,7 +96,11 @@
     <color name="runner_bird_shadow">#66000000</color>
     <color name="runner_gate_bg">#24344D</color>
     <color name="runner_gate_border">#4BA6FF</color>
+    <color name="runner_gate_border_left">#4BA6FF</color>
+    <color name="runner_gate_border_mid">#9B7EFF</color>
+    <color name="runner_gate_border_right">#2DD4BF</color>
     <color name="runner_gate_pillar">#2D82E6</color>
+    <color name="runner_gate_shadow">#55000000</color>
     <color name="runner_gate_text">#ECF3FB</color>
     <color name="runner_pause_scrim">#B30B1122</color>
 </resources>
