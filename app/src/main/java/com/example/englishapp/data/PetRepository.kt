@@ -7,7 +7,7 @@ import com.example.englishapp.model.HatchPetResult
 import com.example.englishapp.model.Pet
 import com.example.englishapp.model.PetStateSnapshot
 import com.example.englishapp.model.ShopEgg
-import com.example.englishapp.model.StartIncubatorResult
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -20,7 +20,7 @@ object PetRepository {
                 val json = ApiClient.get("/api/v1/pets/state")
                 val nowMs = SystemClock.elapsedRealtime()
 
-                val shopArr = json.getJSONArray("shopEggs")
+                val shopArr = json.optJSONArray("shopEggs") ?: JSONArray()
                 val shopEggs = (0 until shopArr.length()).map { i ->
                     val row = shopArr.getJSONObject(i)
                     val ratesObj = row.optJSONObject("dropRates")
@@ -36,99 +36,100 @@ object PetRepository {
                         eggType = row.getString("eggType"),
                         name = row.getString("name"),
                         price = row.getInt("price"),
-                        hatchDurationSeconds = row.getInt("hatchDurationSeconds"),
+                        hatchDurationSeconds = row.optInt("hatchDurationSeconds", 300),
                         dropRates = rates,
                         description = row.optString("description", "")
                     )
                 }
 
-                val eggInv = parseEggInventory(json.getJSONObject("eggInventory"))
-                val incubator = json.optJSONObject("activeIncubator")?.let { parseIncubator(it, nowMs) }
+                val activeIncubators = parseIncubatorList(json.optJSONArray("activeIncubators"), nowMs)
+                    .ifEmpty {
+                        listOfNotNull(json.optJSONObject("activeIncubator")?.let { parseIncubator(it, nowMs) })
+                    }
 
-                val petsArr = json.getJSONArray("pets")
-                val pets = (0 until petsArr.length()).map { i ->
-                    parsePet(petsArr.getJSONObject(i), defaultUnlocked = false)
+                val catalogArr = json.optJSONArray("catalog") ?: json.getJSONArray("pets")
+                val catalog = (0 until catalogArr.length()).map { i ->
+                    parsePet(catalogArr.getJSONObject(i), defaultUnlocked = false)
                 }
 
                 PetStateSnapshot(
                     coins = json.getInt("coins"),
                     shopEggs = shopEggs,
-                    eggInventory = eggInv,
-                    activeIncubator = incubator,
-                    pets = pets
+                    activeIncubators = activeIncubators,
+                    catalog = catalog
                 )
             })
         }
     }
 
-    fun buyEgg(eggType: String, quantity: Int = 1, callback: (Result<BuyEggResult>) -> Unit) {
+    fun buyEggIntoIncubator(eggType: String, callback: (Result<BuyEggResult>) -> Unit) {
         val body = JSONObject()
             .put("eggType", eggType)
-            .put("quantity", quantity)
+            .put("quantity", 1)
+            .put("autoStart", true)
         executor.execute {
             callback(runCatching {
                 val json = ApiClient.post("/api/v1/pets/eggs/buy", body)
+                val nowMs = SystemClock.elapsedRealtime()
+                val activeIncubators = parseIncubatorList(json.optJSONArray("activeIncubators"), nowMs)
+                    .ifEmpty {
+                        listOfNotNull(json.optJSONObject("incubator")?.let { parseIncubator(it, nowMs) })
+                    }
                 BuyEggResult(
                     eggType = json.getString("eggType"),
                     eggName = json.optString("eggName", eggType),
-                    quantityPurchased = json.optInt("quantityPurchased", quantity),
-                    totalCost = json.optInt("totalCost", 0),
                     coins = json.getInt("coins"),
-                    eggInventory = parseEggInventory(json.getJSONObject("eggInventory"))
+                    activeIncubators = activeIncubators
                 )
             })
         }
     }
 
-    fun startIncubator(eggType: String, callback: (Result<StartIncubatorResult>) -> Unit) {
-        val body = JSONObject().put("eggType", eggType)
-        executor.execute {
-            callback(runCatching {
-                val json = ApiClient.post("/api/v1/pets/incubator/start", body)
-                val nowMs = SystemClock.elapsedRealtime()
-                StartIncubatorResult(
-                    incubator = parseIncubator(json.getJSONObject("incubator"), nowMs),
-                    eggInventory = parseEggInventory(json.getJSONObject("eggInventory"))
-                )
-            })
-        }
-    }
-
-    fun hatchIncubator(incubatorId: String? = null, callback: (Result<HatchPetResult>) -> Unit) {
-        val body = JSONObject().apply {
-            if (!incubatorId.isNullOrBlank()) put("incubatorId", incubatorId)
-        }
+    fun hatchIncubator(
+        incubatorId: String,
+        instant: Boolean = false,
+        callback: (Result<HatchPetResult>) -> Unit
+    ) {
+        val body = JSONObject()
+            .put("incubatorId", incubatorId)
+            .put("instant", instant)
         executor.execute {
             callback(runCatching {
                 val json = ApiClient.post("/api/v1/pets/incubator/hatch", body)
+                val nowMs = SystemClock.elapsedRealtime()
                 val petJson = json.getJSONObject("pet")
                 val pet = parsePet(petJson, defaultUnlocked = true)
+                val activeIncubators = parseIncubatorList(json.optJSONArray("activeIncubators"), nowMs)
                 HatchPetResult(
                     incubatorId = json.getString("incubatorId"),
                     eggType = json.getString("eggType"),
-                    pet = pet,
-                    newlyUnlocked = petJson.optBoolean("newlyUnlocked", false)
+                    coins = json.optInt("coins", 0),
+                    newlyUnlocked = json.optBoolean("newlyUnlocked", false),
+                    activeIncubators = activeIncubators,
+                    pet = pet
                 )
             })
         }
     }
 
-    private fun parseEggInventory(obj: JSONObject): Map<String, Int> = mapOf(
-        "common" to obj.optInt("common", 0),
-        "rare" to obj.optInt("rare", 0),
-        "epic" to obj.optInt("epic", 0)
-    )
+    private fun parseIncubatorList(arr: JSONArray?, nowMs: Long): List<ActiveIncubator> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).map { i -> parseIncubator(arr.getJSONObject(i), nowMs) }
+    }
 
-    private fun parseIncubator(obj: JSONObject, nowMs: Long): ActiveIncubator = ActiveIncubator(
-        id = obj.getString("id"),
-        eggType = obj.getString("eggType"),
-        startTime = obj.optString("startTime", ""),
-        hatchDurationSeconds = obj.getInt("hatchDurationSeconds"),
-        elapsedSeconds = obj.optInt("elapsedSeconds", 0),
-        remainingSeconds = obj.optInt("remainingSeconds", obj.getInt("hatchDurationSeconds")),
-        readyToHatch = obj.optBoolean("readyToHatch", false),
-        syncedAtElapsedRealtimeMs = nowMs
-    )
+    private fun parseIncubator(obj: JSONObject, nowMs: Long): ActiveIncubator {
+        val duration = obj.getInt("hatchDurationSeconds")
+        return ActiveIncubator(
+            id = obj.getString("id"),
+            eggType = obj.getString("eggType"),
+            startTime = obj.optString("startTime", ""),
+            hatchDurationSeconds = duration,
+            elapsedSeconds = obj.optInt("elapsedSeconds", 0),
+            remainingSeconds = obj.optInt("remainingSeconds", duration),
+            readyToHatch = obj.optBoolean("readyToHatch", false),
+            syncedAtElapsedRealtimeMs = nowMs
+        )
+    }
 
     private fun parsePet(obj: JSONObject, defaultUnlocked: Boolean): Pet {
         val species = obj.optString("species", "")
@@ -138,12 +139,20 @@ object PetRepository {
             "cat" -> "🐱"
             "panda" -> "🐼"
             "dragon" -> "🐲"
+            "phoenix" -> "🦅"
             "unicorn" -> "🦄"
             else -> "🐾"
         }
         val emoji = obj.optString("emoji").takeIf { it.isNotBlank() && it != "null" } ?: fallbackEmoji
-        val unlocked = if (obj.has("unlocked")) obj.getBoolean("unlocked") else defaultUnlocked
-        val quantity = obj.optInt("quantity", if (unlocked) 1 else 0)
+        val unlocked = when {
+            obj.has("isUnlocked") -> obj.getBoolean("isUnlocked")
+            obj.has("unlocked") -> obj.getBoolean("unlocked")
+            else -> defaultUnlocked
+        }
+        val imageData = obj.optString("imageData").takeIf { it.isNotBlank() && it != "null" }
+            ?: obj.optString("image_data").takeIf { it.isNotBlank() && it != "null" }
+            ?: obj.optString("imageUrl").takeIf { it.isNotBlank() && it != "null" }
+
         return Pet(
             id = obj.getString("id"),
             name = obj.getString("name"),
@@ -151,9 +160,11 @@ object PetRepository {
             species = species,
             emoji = emoji,
             rarity = obj.getString("rarity"),
-            imageUrl = obj.optString("imageUrl").takeIf { it.isNotBlank() && it != "null" },
+            description = obj.optString("description").takeIf { it != "null" } ?: "",
+            imageData = imageData,
+            unlockCost = obj.optInt("unlockCost", 50),
             unlocked = unlocked,
-            quantity = quantity
+            quantity = obj.optInt("quantity", if (unlocked) 1 else 0)
         )
     }
 }

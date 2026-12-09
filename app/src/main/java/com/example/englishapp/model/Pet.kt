@@ -8,9 +8,13 @@ data class Pet(
     val unlocked: Boolean,
     val title: String = name,
     val species: String = "",
-    val imageUrl: String? = null,
+    val description: String = "",
+    val imageData: String? = null,
+    val unlockCost: Int = 50,
     val quantity: Int = if (unlocked) 1 else 0
-)
+) {
+    val isUnlocked: Boolean get() = unlocked
+}
 
 data class ShopEgg(
     val eggType: String,
@@ -36,34 +40,34 @@ data class ActiveIncubator(
         return (remainingSeconds - localElapsed).coerceAtLeast(0)
     }
 
+    fun progressFraction(nowElapsedMs: Long): Float {
+        if (hatchDurationSeconds <= 0) return 1f
+        val rem = currentRemainingSeconds(nowElapsedMs)
+        return ((hatchDurationSeconds - rem).toFloat() / hatchDurationSeconds.toFloat()).coerceIn(0f, 1f)
+    }
+
     fun isReadyNow(nowElapsedMs: Long): Boolean = readyToHatch || currentRemainingSeconds(nowElapsedMs) == 0
 }
 
 data class PetStateSnapshot(
     val coins: Int,
     val shopEggs: List<ShopEgg>,
-    val eggInventory: Map<String, Int>,
-    val activeIncubator: ActiveIncubator?,
-    val pets: List<Pet>
+    val activeIncubators: List<ActiveIncubator>,
+    val catalog: List<Pet>
 )
 
 data class BuyEggResult(
     val eggType: String,
     val eggName: String,
-    val quantityPurchased: Int,
-    val totalCost: Int,
     val coins: Int,
-    val eggInventory: Map<String, Int>
-)
-
-data class StartIncubatorResult(
-    val incubator: ActiveIncubator,
-    val eggInventory: Map<String, Int>
+    val activeIncubators: List<ActiveIncubator>
 )
 
 data class HatchPetResult(
     val incubatorId: String,
     val eggType: String,
-    val pet: Pet,
-    val newlyUnlocked: Boolean
+    val coins: Int,
+    val newlyUnlocked: Boolean,
+    val activeIncubators: List<ActiveIncubator>,
+    val pet: Pet
 )
