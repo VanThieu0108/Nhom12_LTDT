@@ -3,6 +3,7 @@ package com.example.englishapp
 import com.example.englishapp.viewmodel.MainViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -63,14 +64,201 @@ class MainViewModelTest {
     @Test
     fun meteorIsDestroyedAfterCorrectSpelling() {
         val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
         var destroyed = false
-        viewModel.meteorTarget.forEach { letter ->
+        viewModel.meteorTarget.toSet().forEach { letter ->
             destroyed = viewModel.submitMeteorLetter(letter)
         }
 
         assertTrue(destroyed)
+        assertTrue(viewModel.meteorRoundWon)
+        assertEquals(3, viewModel.meteorCrackLevel)
         assertEquals(20, viewModel.score)
         assertEquals(3, viewModel.hearts)
+    }
+
+    @Test
+    fun meteorRevealsAllMatchingLettersWithOneShot() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
+
+        assertFalse(viewModel.submitMeteorLetter('a'))
+        assertFalse(viewModel.submitMeteorLetter('p'))
+
+        assertTrue('p' in viewModel.meteorRevealedCharacters)
+        assertEquals(2, viewModel.meteorTarget.count {
+            it == 'p' && it in viewModel.meteorRevealedCharacters
+        })
+        assertEquals(3, viewModel.hearts)
+    }
+
+    @Test
+    fun meteorStageUsesFifteenSecondTimerAndIncreasingDifficulty() {
+        val viewModel = MainViewModel()
+
+        assertEquals(15, viewModel.meteorSecondsRemaining)
+        MainViewModel::class.java.getDeclaredField("meteorStage").apply {
+            isAccessible = true
+            setInt(viewModel, 7)
+        }
+        assertEquals(3, viewModel.meteorDifficulty)
+    }
+
+    @Test
+    fun meteorShieldBlocksOneWrongGuess() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
+        MainViewModel::class.java.getDeclaredField("meteorShieldCharges").apply {
+            isAccessible = true
+            setInt(viewModel, 1)
+        }
+
+        assertFalse(viewModel.submitMeteorLetter('z'))
+
+        assertEquals(3, viewModel.hearts)
+        assertEquals(0, viewModel.meteorShieldCharges)
+        assertTrue(viewModel.feedback.contains("Energy shield"))
+    }
+
+    @Test
+    fun meteorTimeoutEndsRunAndTriggersEarthImpactState() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
+
+        viewModel.resolveMeteorTimeout()
+
+        assertTrue(viewModel.isMeteorGameOver)
+        assertTrue(viewModel.meteorRoundResolved)
+        assertEquals(0, viewModel.hearts)
+        assertEquals(0, viewModel.meteorSecondsRemaining)
+        assertTrue(viewModel.feedback.contains("hit Earth"))
+        assertEquals("Meteor Spelling", viewModel.lastGameScore?.gameName)
+    }
+
+    @Test
+    fun meteorHintHighlightsNextLetterAndConsumesOneCharge() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
+        MainViewModel::class.java.getDeclaredField("meteorHintCharges").apply {
+            isAccessible = true
+            setInt(viewModel, 1)
+        }
+        val expected = viewModel.meteorTarget.first()
+
+        assertTrue(viewModel.useMeteorHint())
+
+        assertEquals(0, viewModel.meteorHintCharges)
+        assertTrue(expected in viewModel.meteorHintedCharacters)
+    }
+
+    @Test
+    fun meteorBulletsFireOnNewWaveAndCorrectLetterOnly() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
+        val initialAnimation = viewModel.meteorShotAnimationVersion
+
+        assertFalse(viewModel.submitMeteorLetter('z'))
+        assertEquals(initialAnimation, viewModel.meteorShotAnimationVersion)
+
+        val correctLetter = viewModel.meteorTarget.first()
+        viewModel.submitMeteorLetter(correctLetter)
+
+        assertTrue(viewModel.meteorShotAnimationVersion > initialAnimation)
+    }
+
+    @Test
+    fun meteorShieldPreventsTimeoutGameOver() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorShieldCharges").apply {
+            isAccessible = true
+            setInt(viewModel, 1)
+        }
+
+        viewModel.resolveMeteorTimeout()
+
+        assertEquals(3, viewModel.hearts)
+        assertEquals(0, viewModel.meteorShieldCharges)
+        assertFalse(viewModel.isMeteorGameOver)
+        assertTrue(viewModel.meteorRoundResolved)
+        assertTrue(viewModel.meteorShieldRescueVersion > 0)
+        assertTrue(viewModel.feedback.contains("shield stopped"))
+    }
+
+    @Test
+    fun meteorReplaySelectsAnUnusedRandomWord() {
+        val viewModel = MainViewModel()
+        val previousWord = viewModel.meteorTarget
+        MainViewModel::class.java.getDeclaredField("meteorUsedWords").apply {
+            isAccessible = true
+            set(viewModel, mutableSetOf(previousWord))
+        }
+
+        viewModel.selectMeteorReplayWord()
+
+        assertNotEquals(previousWord, viewModel.meteorTarget)
+    }
+
+    @Test
+    fun meteorEndlessStagesDoNotRepeatUsedWords() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
+        MainViewModel::class.java.getDeclaredField("meteorUsedWords").apply {
+            isAccessible = true
+            set(viewModel, mutableSetOf(viewModel.meteorTarget))
+        }
+        viewModel.meteorTarget.toSet().forEach(viewModel::submitMeteorLetter)
+        val completedWord = viewModel.meteorTarget
+
+        assertTrue(viewModel.selectNextMeteorWord())
+
+        assertEquals(2, viewModel.meteorStage)
+        assertNotEquals(completedWord, viewModel.meteorTarget)
+        assertEquals(15, viewModel.meteorSecondsRemaining)
+    }
+
+    @Test
+    fun meteorRunEndsClearlyWhenAllUniqueWordsAreUsed() {
+        val viewModel = MainViewModel()
+        MainViewModel::class.java.getDeclaredField("meteorGameStarted").apply {
+            isAccessible = true
+            setBoolean(viewModel, true)
+        }
+        MainViewModel::class.java.getDeclaredField("meteorPool").apply {
+            isAccessible = true
+            set(viewModel, listOf(viewModel.meteorCurrentWord))
+        }
+        MainViewModel::class.java.getDeclaredField("meteorUsedWords").apply {
+            isAccessible = true
+            set(viewModel, mutableSetOf(viewModel.meteorTarget))
+        }
+        viewModel.meteorTarget.toSet().forEach(viewModel::submitMeteorLetter)
+
+        assertFalse(viewModel.selectNextMeteorWord())
+
+        assertTrue(viewModel.meteorVocabularyExhausted)
+        assertTrue(viewModel.isMeteorGameOver)
+        assertTrue(viewModel.feedback.contains("every unique word"))
     }
 
     @Test

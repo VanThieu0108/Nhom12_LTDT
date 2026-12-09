@@ -13,6 +13,7 @@ import com.example.englishapp.model.User
 import com.example.englishapp.model.Word
 import org.json.JSONArray
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 class MainViewModel : ViewModel() {
@@ -103,6 +104,63 @@ class MainViewModel : ViewModel() {
         get() = (runnerDistance / RUNNER_MILESTONE_DISTANCE + 1) * RUNNER_MILESTONE_DISTANCE
     var meteorInput = ""
         private set
+    var meteorStage = 1
+        private set
+    var meteorSecondsRemaining = METEOR_STAGE_SECONDS
+        private set
+    var meteorRoundResolved = false
+        private set
+    var meteorRoundWon = false
+        private set
+    var meteorCracks = 0
+        private set
+    var meteorShots = 0
+        private set
+    var meteorShotAnimationVersion = 0
+        private set
+    var meteorShieldRescueVersion = 0
+        private set
+    var meteorRunScore = 0
+        private set
+    var meteorRewardMessage = ""
+        private set
+    var meteorShieldCharges = 0
+        private set
+    var meteorHintCharges = 0
+        private set
+    private var meteorNextWaveBonusSeconds = 0
+    private var meteorHintedLetters = mutableSetOf<Char>()
+    val meteorHintedCharacters: Set<Char>
+        get() = meteorHintedLetters.toSet()
+    var meteorVocabularyExhausted = false
+        private set
+    private var meteorRoundId = 0
+    private var meteorGameStarted = false
+    private var meteorRevealedLetters = mutableSetOf<Char>()
+    private var meteorUsedWords = mutableSetOf<String>()
+    private var meteorPool: List<Word> = listOf(
+        Word("Apple", "Quả táo", emptyList(), emptyList()),
+        Word("Cat", "Con mèo", emptyList(), emptyList()),
+        Word("Dog", "Con chó", emptyList(), emptyList()),
+        Word("Sun", "Mặt trời", emptyList(), emptyList()),
+        Word("Book", "Quyển sách", emptyList(), emptyList()),
+        Word("Fish", "Con cá", emptyList(), emptyList()),
+        Word("Milk", "Sữa", emptyList(), emptyList()),
+        Word("Star", "Ngôi sao", emptyList(), emptyList())
+    )
+    var meteorCurrentWord = meteorPool.first()
+        private set
+    val meteorTarget: String
+        get() = meteorCurrentWord.english.lowercase()
+    val meteorDifficulty: Int
+        get() = 1 + (meteorStage - 1) / METEOR_WORD_LENGTH_STAGE_INTERVAL
+    val meteorRevealedCharacters: Set<Char>
+        get() = meteorRevealedLetters.toSet()
+    val meteorCrackLevel: Int
+        get() = if (meteorTarget.isEmpty()) 0 else
+            ((meteorRevealedLetters.size * METEOR_CRACK_LEVELS + meteorTarget.toSet().size - 1) /
+                meteorTarget.toSet().size)
+                .coerceIn(0, METEOR_CRACK_LEVELS)
     var activeWordIndex = 0
         private set
     var feedback = ""
@@ -110,7 +168,6 @@ class MainViewModel : ViewModel() {
     var lastGameScore: GameScore? = null
         private set
     val currentWord get() = words[activeWordIndex]
-    val meteorTarget get() = currentWord.english.lowercase()
     var availableVocabularyLevels = listOf(1)
         private set
     var selectedVocabularyLevel = 1
@@ -769,6 +826,14 @@ class MainViewModel : ViewModel() {
                             scrambledLetters = item.wordEn.toList().shuffled(Random(index + level))
                         )
                     }
+                    if (meteorStage == 1 && !meteorGameStarted) {
+                        meteorPool = (meteorPool + words)
+                            .filter { it.english.length in 3..12 && it.english.all(Char::isLetter) }
+                            .distinctBy { it.english.lowercase() }
+                            .ifEmpty { meteorPool }
+                        meteorCurrentWord = meteorPool.firstOrNull { it.english.equals("Apple", true) }
+                            ?: meteorPool.first()
+                    }
                     runnerPool = (words + runnerFallbackPool)
                         .distinctBy { it.english.lowercase() }
                     runnerUsedWordIndices.clear()
@@ -833,6 +898,13 @@ class MainViewModel : ViewModel() {
                 "Bundled dictionary needs at least ${MATCH_LEVEL_COUNT * MATCH_PAIR_COUNT} unique words."
             }
             offlineMatchWords = bundledWords
+            meteorPool = bundledWords
+                .filter { it.english.length in 3..12 && it.english.all(Char::isLetter) }
+                .distinctBy { it.english.lowercase() }
+            if (meteorPool.isNotEmpty()) {
+                meteorCurrentWord = meteorPool.firstOrNull { it.english.equals("Apple", true) }
+                    ?: meteorPool.first()
+            }
         } catch (error: IOException) {
             Log.e(TAG, "Could not read bundled Match vocabulary.", error)
         } catch (error: org.json.JSONException) {
@@ -1309,25 +1381,226 @@ class MainViewModel : ViewModel() {
         prepareRunnerRound()
     }
 
-    fun submitMeteorLetter(letter: Char): Boolean {
-        meteorInput += letter.lowercaseChar()
-        val correct = meteorTarget.startsWith(meteorInput)
-        if (!correct) {
-            meteorInput = ""
-            hearts = (hearts - 1).coerceAtLeast(0)
-            feedback = "Meteor hit! Try again."
+    val isMeteorGameOver: Boolean
+        get() = hearts <= 0 || meteorVocabularyExhausted
+
+    fun ensureMeteorGameStarted() {
+        if (meteorGameStarted) return
+        hearts = 3
+        meteorGameStarted = true
+        startMeteorStageTimer()
+    }
+
+    private fun startMeteorStageTimer() {
+        meteorRoundId += 1
+        val roundId = meteorRoundId
+        meteorSecondsRemaining = METEOR_STAGE_SECONDS + meteorNextWaveBonusSeconds
+        meteorNextWaveBonusSeconds = 0
+        meteorRoundResolved = false
+        meteorRoundWon = false
+        meteorInput = ""
+        meteorRevealedLetters = mutableSetOf()
+        meteorHintedLetters = mutableSetOf()
+        meteorHintCharges = maxOf(meteorHintCharges, 1)
+        meteorCracks = 0
+        meteorUsedWords.add(meteorCurrentWord.english.lowercase())
+        feedback = ""
+        notifyVocabularyChanged()
+        scheduleMeteorTimerTick(roundId)
+    }
+
+    private fun scheduleMeteorTimerTick(roundId: Int) {
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (roundId != meteorRoundId || meteorRoundResolved) return@postDelayed
+            meteorSecondsRemaining -= 1
+            if (meteorSecondsRemaining <= 0) {
+                resolveMeteorTimeout()
+            } else {
+                scheduleMeteorTimerTick(roundId)
+            }
+        }, 1_000)
+    }
+
+    internal fun resolveMeteorTimeout() {
+        if (meteorRoundResolved) return
+        meteorSecondsRemaining = 0
+        meteorRoundId += 1
+        meteorRoundResolved = true
+        meteorRoundWon = false
+        if (meteorShieldCharges > 0) {
+            meteorShieldCharges -= 1
+            meteorShieldRescueVersion = METEOR_SHOT_ANIMATION_IDS.incrementAndGet()
+            feedback = "Time's up, but your shield stopped the meteor! Continue to the next wave."
+        } else {
+            hearts = 0
+            feedback = "Time's up! The meteor hit Earth. GAME OVER!"
+            completeGame("Meteor Spelling")
+        }
+        notifyVocabularyChanged()
+    }
+
+    fun useMeteorHint(): Boolean {
+        if (!meteorGameStarted || meteorRoundResolved || isMeteorGameOver || meteorHintCharges <= 0) {
             return false
         }
-        if (meteorInput == meteorTarget) {
-            score += 20
-            user = user.copy(coins = user.coins + 10)
-            feedback = "Meteor destroyed! +10 coins"
-            meteorInput = ""
-            activeWordIndex = (activeWordIndex + 1) % words.size
-            return true
+        val nextLetter = meteorTarget.firstOrNull { it !in meteorRevealedLetters } ?: return false
+        meteorHintCharges -= 1
+        meteorHintedLetters.add(nextLetter)
+        feedback = "Hint activated! The next letter is glowing on the keyboard."
+        notifyVocabularyChanged()
+        return true
+    }
+
+    fun submitMeteorLetter(letter: Char): Boolean {
+        if (!meteorGameStarted || meteorRoundResolved || isMeteorGameOver) return false
+        meteorShots += 1
+        val selected = letter.lowercaseChar()
+        val expected = meteorTarget.firstOrNull { it !in meteorRevealedLetters }
+        if (selected != expected) {
+            if (meteorShieldCharges > 0) {
+                meteorShieldCharges -= 1
+                feedback = "Energy shield blocked the hit! Try another letter."
+            } else {
+                hearts = (hearts - 1).coerceAtLeast(0)
+                feedback = "Miss! Aim for ${expected?.uppercaseChar() ?: ' '}. Your ship took a hit."
+            }
+            if (isMeteorGameOver) {
+                meteorRoundId += 1
+                meteorRoundResolved = true
+                meteorRoundWon = false
+                completeGame("Meteor Spelling")
+            }
+            notifyVocabularyChanged()
+            return false
         }
-        feedback = "Nice shot!"
-        return false
+
+        meteorRevealedLetters.add(selected)
+        meteorShotAnimationVersion = METEOR_SHOT_ANIMATION_IDS.incrementAndGet()
+        meteorHintedLetters.remove(selected)
+        meteorInput += selected
+        meteorCracks = meteorRevealedLetters.size
+        feedback = "Direct hit! The meteor is cracking!"
+        if (meteorRevealedLetters.size == meteorTarget.toSet().size) {
+            meteorRoundId += 1
+            meteorRoundResolved = true
+            meteorRoundWon = true
+            val points = 20 * meteorDifficulty
+            score += points
+            meteorRunScore += points
+            user = user.copy(coins = user.coins + 10 + meteorDifficulty)
+            feedback = "Meteor destroyed! +$points points · +${10 + meteorDifficulty} coins 💥"
+            meteorRewardMessage = when (Random.nextInt(3)) {
+                0 -> {
+                    meteorShieldCharges += 1
+                    "🛡 Energy shield earned! It blocks one wrong guess or timeout."
+                }
+                1 -> {
+                    meteorHintCharges += 1
+                    "💡 Bonus hint earned! Reveal the next answer letter on the keyboard."
+                }
+                else -> {
+                    when (Random.nextInt(3)) {
+                        0 -> {
+                            meteorNextWaveBonusSeconds += 5
+                            "⏱ Star boost! +5 seconds on the next wave."
+                        }
+                        1 -> {
+                            val previousHearts = hearts
+                            hearts = (hearts + 1).coerceAtMost(3)
+                            if (hearts > previousHearts) "💚 Repair kit! +1 heart."
+                            else {
+                                user = user.copy(coins = user.coins + 15)
+                                "💚 Repair kit converted to +15 coins (hearts are full)."
+                            }
+                        }
+                        else -> {
+                            user = user.copy(coins = user.coins + 25)
+                            "✨ Star cache! Bonus +25 coins."
+                        }
+                    }
+                }
+            }
+            feedback += " · $meteorRewardMessage"
+            if (meteorStage % METEOR_STAGE_MILESTONE_INTERVAL == 0) {
+                user = user.copy(coins = user.coins + METEOR_STAGE_BONUS_COINS)
+                feedback += " · Wave milestone bonus +$METEOR_STAGE_BONUS_COINS coins!"
+            }
+        }
+        notifyVocabularyChanged()
+        return meteorRoundWon
+    }
+
+    fun continueMeteorStage() {
+        if (!meteorRoundResolved || isMeteorGameOver) return
+        meteorShieldRescueVersion = 0
+        if (!selectNextMeteorWord()) {
+            notifyVocabularyChanged()
+            return
+        }
+        startMeteorStageTimer()
+    }
+
+    internal fun selectNextMeteorWord(): Boolean {
+        val unusedWords = meteorPool.filter { it.english.lowercase() !in meteorUsedWords }
+        if (unusedWords.isEmpty()) {
+            meteorVocabularyExhausted = true
+            meteorRoundResolved = true
+            meteorRoundWon = false
+            feedback = "Amazing run! You used every unique word available. Start a new run to play again."
+            completeGame("Meteor Spelling")
+            return false
+        }
+        var nextStage = meteorStage + 1
+        var maxLength: Int
+        var candidates: List<Word>
+        do {
+            maxLength = (METEOR_START_WORD_LENGTH +
+                (nextStage - 1) / METEOR_WORD_LENGTH_STAGE_INTERVAL)
+                .coerceAtMost(METEOR_MAX_WORD_LENGTH)
+            candidates = unusedWords.filter { it.english.length <= maxLength }
+            if (candidates.isEmpty()) nextStage += 1
+        } while (candidates.isEmpty())
+        val preferred = candidates.filter { it.english.length == maxLength }
+        meteorStage = nextStage
+        meteorCurrentWord = (preferred.ifEmpty { candidates }).random()
+        meteorUsedWords.add(meteorCurrentWord.english.lowercase())
+        return true
+    }
+
+    fun resetMeteorGame() {
+        meteorRoundId += 1
+        meteorStage = 1
+        meteorSecondsRemaining = METEOR_STAGE_SECONDS
+        meteorRoundResolved = false
+        meteorRoundWon = false
+        meteorCracks = 0
+        meteorShots = 0
+        meteorShotAnimationVersion = 0
+        meteorShieldRescueVersion = 0
+        meteorRunScore = 0
+        meteorRewardMessage = ""
+        meteorShieldCharges = 0
+        meteorHintCharges = 0
+        meteorNextWaveBonusSeconds = 0
+        meteorHintedLetters = mutableSetOf()
+        meteorVocabularyExhausted = false
+        meteorInput = ""
+        meteorRevealedLetters = mutableSetOf()
+        selectMeteorReplayWord()
+        hearts = 3
+        feedback = ""
+        lastGameScore = null
+        meteorGameStarted = true
+        startMeteorStageTimer()
+    }
+
+    internal fun selectMeteorReplayWord() {
+        val unusedWords = meteorPool.filter { it.english.lowercase() !in meteorUsedWords }
+        val replayWords = unusedWords.ifEmpty {
+            meteorUsedWords.clear()
+            meteorPool
+        }
+        meteorCurrentWord = replayWords.random()
     }
 
     fun clearFeedback() {
@@ -1356,6 +1629,7 @@ class MainViewModel : ViewModel() {
     }
 
     companion object {
+        private val METEOR_SHOT_ANIMATION_IDS = AtomicInteger()
         private const val TAG = "MainViewModel"
         const val READING_LEVEL_COUNT = 50
         const val READING_QUESTIONS_PER_LEVEL = 10
@@ -1398,6 +1672,13 @@ class MainViewModel : ViewModel() {
         private const val RUNNER_LOOKALIKE_WORDS_DIFFICULTY = 7
         private const val RUNNER_BIOME_DISTANCE = 75
         private const val RUNNER_STREAK_REWARD_INTERVAL = 3
+        private const val METEOR_STAGE_SECONDS = 15
+        private const val METEOR_START_WORD_LENGTH = 3
+        private const val METEOR_MAX_WORD_LENGTH = 12
+        private const val METEOR_WORD_LENGTH_STAGE_INTERVAL = 3
+        private const val METEOR_CRACK_LEVELS = 3
+        private const val METEOR_STAGE_MILESTONE_INTERVAL = 5
+        private const val METEOR_STAGE_BONUS_COINS = 15
         private val RUNNER_BIOMES = listOf(
             Triple("Forest Trail", "🌲", 0xFFB8DCB0.toInt()),
             Triple("Sunny Beach", "🏖️", 0xFFFFE6A6.toInt()),
