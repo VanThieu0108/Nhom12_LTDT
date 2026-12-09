@@ -9,7 +9,7 @@ const { isLevelPassed, computeUnlockedLevel } = await import('../src/controllers
 const { pickRarityByDropRates } = await import('../src/services/petService.js');
 const { signAccessToken, verifyAccessToken } = await import('../src/utils/jwt.js');
 const { VOCABULARY_SEED } = await import('../src/seeds/vocabularySeed.js');
-const { EGG_TYPES_SEED, PETS_SEED } = await import('../src/db/initDb.js');
+const { EGG_TYPES_SEED, PETS_SEED, seedVocabularyIfEmpty } = await import('../src/db/initDb.js');
 
 test('progress passing rule requires >= 0.8 for study zones and 8/8 for match', () => {
   assert.equal(isLevelPassed('listening', 8, 10), true);
@@ -51,20 +51,39 @@ test('JWT signing and verification round-trips user claims via jsonwebtoken', ()
   assert.equal(payload.name, user.explorer_name);
 });
 
-test('vocabulary seed has >= 50 unique valid words distributed across multiple levels', () => {
-  assert.ok(VOCABULARY_SEED.length >= 50, `Expected >= 50 words, got ${VOCABULARY_SEED.length}`);
+test('vocabulary seed loads full 1000-word CSV dataset across multiple levels', () => {
+  assert.ok(VOCABULARY_SEED.length >= 1000, `Expected >= 1000 words, got ${VOCABULARY_SEED.length}`);
   const levels = new Set(VOCABULARY_SEED.map((w) => w.difficulty_level));
   assert.ok(levels.size >= 3, 'Expected words distributed across at least 3 levels');
 
   const uniqueLower = new Set();
   for (const item of VOCABULARY_SEED) {
-    assert.match(item.word_en, /^[A-Za-z]{2,12}$/);
-    assert.ok(item.meaning_vi.trim().length > 0);
-    assert.ok(item.category.trim().length > 0);
+    assert.ok(item.word_en.trim().length > 0 && item.word_en.length <= 100);
+    assert.ok(item.meaning_vi.trim().length > 0 && item.meaning_vi.length <= 100);
+    assert.ok(item.category.trim().length > 0 && item.category.length <= 50);
     const key = item.word_en.toLowerCase();
     assert.equal(uniqueLower.has(key), false, `Duplicate seed word: ${item.word_en}`);
     uniqueLower.add(key);
   }
+});
+
+test('seedVocabularyIfEmpty inserts full dataset in chunks when app_seeds marker is absent', async () => {
+  const queries = [];
+  const mockClient = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes('SELECT COUNT(*)')) return { rows: [{ count: 90 }] };
+      if (sql.includes('FROM app_seeds')) return { rowCount: 0, rows: [] };
+      if (sql.startsWith('INSERT INTO vocabulary_words')) return { rowCount: params.length / 7 };
+      return { rowCount: 1, rows: [] };
+    }
+  };
+
+  const result = await seedVocabularyIfEmpty(mockClient);
+  assert.equal(result.seeded, true);
+  assert.equal(result.inserted, VOCABULARY_SEED.length);
+  assert.ok(queries.some((q) => q.sql.includes('ON CONFLICT DO NOTHING')));
+  assert.ok(queries.some((q) => q.sql.includes('INSERT INTO app_seeds')));
 });
 
 test('egg types and pets seeds are valid', () => {
