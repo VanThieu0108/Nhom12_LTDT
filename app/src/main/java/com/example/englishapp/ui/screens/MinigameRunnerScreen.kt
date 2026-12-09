@@ -111,6 +111,9 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
     }
 
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> VanThieu
     val runnerLives = 3
     val runnerScore = 0
     val questionGenerator = RunnerQuestionGenerator(viewModel.words)
@@ -129,6 +132,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
                     true,
                     Gravity.CENTER
                 )
+<<<<<<< HEAD
 =======
     page.addView(
         UiKit.topBar(
@@ -145,6 +149,8 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
                 UiKit.color(context, R.color.zone_green_soft),
                 UiKit.color(context, R.color.zone_green_text)
 >>>>>>> vanminh-cloud
+=======
+>>>>>>> VanThieu
             )
             addView(
                 UiKit.text(
@@ -244,10 +250,14 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
             UiKit.pill(
                 context,
 <<<<<<< HEAD
+<<<<<<< HEAD
                 "⭐ $runnerScore",
 =======
                 "🏆 Best: ${viewModel.runnerBestDistance} m",
 >>>>>>> vanminh-cloud
+=======
+                "⭐ $runnerScore",
+>>>>>>> VanThieu
                 UiKit.color(context, R.color.brand_gold_soft),
                 UiKit.color(context, R.color.status_warning_text)
             ).apply {
@@ -1205,5 +1215,9 @@ private class RunnerTrackView(
 
         canvas.restore()
     }
+<<<<<<< HEAD
 >>>>>>> VanThieu
 }
+=======
+}
+>>>>>>> VanThieu
