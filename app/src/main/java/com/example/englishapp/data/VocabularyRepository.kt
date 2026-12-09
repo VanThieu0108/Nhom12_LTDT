@@ -1,11 +1,8 @@
 package com.example.englishapp.data
 
-import com.example.englishapp.BuildConfig
 import com.example.englishapp.model.VocabularyWord
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 
@@ -15,7 +12,6 @@ object VocabularyRepository {
     private const val READING_DIFFICULTY_STRIDE = 20
     private const val WRITING_DIFFICULTY_STRIDE = 20
     private val executor = Executors.newSingleThreadExecutor()
-    private val baseUrl = BuildConfig.VOCABULARY_API_BASE_URL.trimEnd('/')
 
     fun loadLevel(level: Int, callback: (Result<Pair<List<Int>, List<VocabularyWord>>>) -> Unit) {
         executor.execute {
@@ -237,27 +233,7 @@ object VocabularyRepository {
         return words
     }
 
-    private fun request(path: String): JSONObject {
-        val connection = URL("$baseUrl$path").openConnection() as HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 8_000
-        connection.readTimeout = 8_000
-        connection.setRequestProperty("Accept", "application/json")
-        return try {
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                val message = runCatching {
-                    JSONObject(body).getJSONObject("error").getString("message")
-                }.getOrNull()
-                throw IOException(message ?: "API từ vựng trả về HTTP $status.")
-            }
-            JSONObject(body)
-        } finally {
-            connection.disconnect()
-        }
-    }
+    private fun request(path: String): JSONObject = ApiClient.get(path)
 
     private fun JSONObject.optionalString(key: String): String? =
         optString(key).takeUnless { it.isBlank() || it == "null" }

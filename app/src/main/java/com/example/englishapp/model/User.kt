@@ -6,8 +6,11 @@ data class User(
     val experience: Int = 0,
     val coins: Int = 150,
     val stamina: Int = 5,
-    val streakDays: Int = 3,
-    val wordsLearned: Int = 24,
-    val perfectScores: Int = 8,
-    val rank: Int = 12
+    val streakDays: Int = 0,
+    val wordsLearned: Int = 0,
+    val perfectScores: Int = 0,
+    val rank: Int = 1,
+    val trophyPoints: Int = 0,
+    val maxStamina: Int = 5,
+    val id: String = ""
 )

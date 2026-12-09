@@ -22,7 +22,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val vocabularyApiBaseUrl = providers.gradleProperty("VOCABULARY_API_BASE_URL")
-            .getOrElse("http://10.0.2.2:3000")
+            .getOrElse("https://kids-english-backend.onrender.com")
         buildConfigField("String", "VOCABULARY_API_BASE_URL", "\"$vocabularyApiBaseUrl\"")
     }
 

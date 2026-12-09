@@ -1,36 +1,53 @@
-import { SignJWT, jwtVerify } from 'jose';
+import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 
-const key = new TextEncoder().encode(env.JWT_SECRET);
-
-export async function signAccessToken(user) {
-  return new SignJWT({ name: user.explorerName })
-    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-    .setSubject(user.id)
-    .setIssuer(env.JWT_ISSUER)
-    .setAudience(env.JWT_AUDIENCE)
-    .setIssuedAt()
-    .setExpirationTime(env.JWT_TTL)
-    .sign(key);
+function getJwtSecret() {
+  if (!env.JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable is not configured.');
+  }
+  return env.JWT_SECRET;
 }
 
-export async function signAdminToken(username) {
-  return new SignJWT({ role: 'admin' })
-    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-    .setSubject(username)
-    .setIssuer(env.JWT_ISSUER)
-    .setAudience(env.JWT_AUDIENCE)
-    .setIssuedAt()
-    .setExpirationTime(env.JWT_TTL)
-    .sign(key);
+export function signAccessToken(user) {
+  return jwt.sign(
+    {
+      sub: user.id,
+      name: user.explorer_name ?? user.explorerName
+    },
+    getJwtSecret(),
+    {
+      algorithm: 'HS256',
+      expiresIn: env.JWT_TTL,
+      issuer: env.JWT_ISSUER,
+      audience: env.JWT_AUDIENCE
+    }
+  );
 }
 
-export async function verifyAccessToken(token) {
-  const { payload } = await jwtVerify(token, key, {
+export function signAdminToken(username) {
+  return jwt.sign(
+    {
+      sub: username,
+      role: 'admin'
+    },
+    getJwtSecret(),
+    {
+      algorithm: 'HS256',
+      expiresIn: env.JWT_TTL,
+      issuer: env.JWT_ISSUER,
+      audience: env.JWT_AUDIENCE
+    }
+  );
+}
+
+export function verifyAccessToken(token) {
+  const payload = jwt.verify(token, getJwtSecret(), {
+    algorithms: ['HS256'],
     issuer: env.JWT_ISSUER,
-    audience: env.JWT_AUDIENCE,
-    algorithms: ['HS256']
+    audience: env.JWT_AUDIENCE
   });
-  if (!payload.sub) throw new Error('Token subject is missing');
+  if (!payload || typeof payload !== 'object' || !payload.sub) {
+    throw new Error('Token subject is missing');
+  }
   return payload;
 }

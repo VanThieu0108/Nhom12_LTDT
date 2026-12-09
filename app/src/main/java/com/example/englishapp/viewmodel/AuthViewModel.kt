@@ -4,10 +4,12 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.ViewModel
+import com.example.englishapp.data.ApiClient
 import com.example.englishapp.data.AuthRepository
 
 class AuthViewModel : ViewModel() {
     fun register(context: Context, name: String, pin: String, confirmPin: String, callback: (String?) -> Unit) {
+        ApiClient.init(context)
         val trimmedName = name.trim()
         if (trimmedName.length < 2) { callback("Explorer name must be at least 2 characters."); return }
         if (pin.length < 4 || !pin.all(Char::isDigit)) { callback("PIN must contain at least 4 numbers."); return }
@@ -27,6 +29,7 @@ class AuthViewModel : ViewModel() {
     }
 
     fun login(context: Context, name: String, pin: String, callback: (String?) -> Unit) {
+        ApiClient.init(context)
         val trimmedName = name.trim()
         if (trimmedName.isBlank() || pin.isBlank()) { callback("Enter your explorer name and PIN."); return }
 
@@ -44,12 +47,18 @@ class AuthViewModel : ViewModel() {
     }
 
     fun savedExplorerName(context: Context): String? {
+        ApiClient.init(context)
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         if (!preferences.getBoolean(KEY_SIGNED_IN, false)) return null
+        val token = preferences.getString(KEY_TOKEN, null)
+        if (token.isNullOrBlank()) return null
+        ApiClient.setToken(token)
         return preferences.getString(KEY_NAME, null)
     }
 
     fun logout(context: Context) {
+        ApiClient.init(context)
+        ApiClient.clearToken()
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_SIGNED_IN, false)
             .remove(KEY_TOKEN)
@@ -57,6 +66,8 @@ class AuthViewModel : ViewModel() {
     }
 
     private fun saveSession(context: Context, name: String, pin: String, token: String) {
+        ApiClient.init(context)
+        ApiClient.setToken(token)
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .putString(KEY_NAME, name)
             .putString(KEY_PIN, pin)
