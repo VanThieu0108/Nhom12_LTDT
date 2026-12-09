@@ -1,9 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { query } from '../config/db.js';
 import { env } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { signAdminToken } from '../utils/jwt.js';
 import { isUuid, parseIntInRange, validationError } from '../utils/validation.js';
+
+const DUMMY_ADMIN_HASH = bcrypt.hashSync('not-a-real-admin-password', 10);
 
 const ZONES = new Set(['listening', 'speaking', 'reading', 'writing']);
 const RARITIES = new Set(['common', 'rare', 'epic', 'legendary']);
@@ -128,19 +131,47 @@ function parsePetBody(body) {
 }
 
 export async function login(request, response) {
-  const username = typeof request.body?.username === 'string' ? request.body.username : '';
-  const password = typeof request.body?.password === 'string' ? request.body.password : '';
+  const rawUsername = request.body?.username ?? request.body?.explorerName;
+  const rawPassword = request.body?.password ?? request.body?.pin;
+  const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
+  const password = typeof rawPassword === 'string' ? rawPassword : '';
   if (!username || username.length > 64 || !password || password.length > 256) {
     throw validationError('Username and password are required.');
   }
-  if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD) {
-    throw new HttpError(503, 'Admin login is not configured on this server.', 'admin_not_configured');
+
+  const hasEnvAdmin = Boolean(env.ADMIN_USERNAME && env.ADMIN_PASSWORD);
+  const matchesEnvAdmin = hasEnvAdmin
+    && secureEqual(username.toLocaleLowerCase('en-US'), env.ADMIN_USERNAME.trim().toLocaleLowerCase('en-US'))
+    && secureEqual(password, env.ADMIN_PASSWORD);
+
+  if (matchesEnvAdmin) {
+    response.json({
+      accessToken: signAdminToken(env.ADMIN_USERNAME.trim()),
+      tokenType: 'Bearer',
+      expiresIn: env.JWT_TTL
+    });
+    return;
   }
-  if (!secureEqual(username, env.ADMIN_USERNAME) || !secureEqual(password, env.ADMIN_PASSWORD)) {
+
+  const normalizedName = username.toLocaleLowerCase('en-US');
+  const dbRes = await query(
+    `SELECT id, explorer_name, pin_hash
+     FROM users
+     WHERE explorer_name_normalized = $1
+       AND COALESCE(role, 'player') = 'admin'
+       AND deleted_at IS NULL
+     LIMIT 1`,
+    [normalizedName]
+  );
+  const adminUser = dbRes.rows[0] ?? null;
+  const validPassword = await bcrypt.compare(password, adminUser?.pin_hash ?? DUMMY_ADMIN_HASH);
+
+  if (!adminUser || !validPassword) {
     throw new HttpError(401, 'Incorrect admin username or password.', 'invalid_credentials');
   }
+
   response.json({
-    accessToken: signAdminToken(env.ADMIN_USERNAME),
+    accessToken: signAdminToken(adminUser.explorer_name),
     tokenType: 'Bearer',
     expiresIn: env.JWT_TTL
   });
@@ -150,7 +181,7 @@ export async function overview(_request, response) {
   const [counts, recentScores] = await Promise.all([
     query(`
       SELECT
-        (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL) AS users,
+        (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL AND COALESCE(role, 'player') <> 'admin') AS users,
         (SELECT COUNT(*)::int FROM vocabulary) AS questions,
         (SELECT COUNT(*)::int FROM vocabulary_words) AS vocabulary_words,
         (SELECT COUNT(*)::int FROM pets) AS pets,
@@ -233,6 +264,7 @@ export async function listUsers(request, response) {
      FROM users u
      LEFT JOIN user_progress p ON p.user_id = u.id
      WHERE u.deleted_at IS NULL
+       AND COALESCE(u.role, 'player') <> 'admin'
        AND ($1 = '' OR u.explorer_name ILIKE '%' || $1 || '%')
      GROUP BY u.id
      ORDER BY u.created_at DESC

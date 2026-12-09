@@ -6,7 +6,8 @@ process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/test';
 process.env.JWT_SECRET = 'test-only-secret-with-at-least-32-characters';
 
 const { createApp } = await import('../app.js');
-const { signAccessToken, signAdminToken } = await import('../src/utils/jwt.js');
+const { env } = await import('../src/config/env.js');
+const { signAccessToken, signAdminToken, verifyAccessToken } = await import('../src/utils/jwt.js');
 
 let server;
 let baseUrl;
@@ -103,4 +104,36 @@ test('admin API routes enforce admin JWT role', async () => {
 
   const adminToken = signAdminToken('admin');
   assert.equal(typeof adminToken, 'string');
+});
+
+test('POST /api/admin/login validates input and authenticates configured admin credentials', async () => {
+  const badRes = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: '', password: '' })
+  });
+  assert.equal(badRes.status, 400);
+  const badBody = await badRes.json();
+  assert.equal(badBody.error.code, 'validation_error');
+
+  const prevUser = env.ADMIN_USERNAME;
+  const prevPass = env.ADMIN_PASSWORD;
+  env.ADMIN_USERNAME = 'admin';
+  env.ADMIN_PASSWORD = 'test-admin-password';
+  try {
+    const okRes = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'test-admin-password' })
+    });
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+    assert.equal(okBody.tokenType, 'Bearer');
+    const claims = verifyAccessToken(okBody.accessToken);
+    assert.equal(claims.sub, 'admin');
+    assert.equal(claims.role, 'admin');
+  } finally {
+    env.ADMIN_USERNAME = prevUser;
+    env.ADMIN_PASSWORD = prevPass;
+  }
 });

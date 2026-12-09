@@ -1,4 +1,6 @@
+import bcrypt from 'bcryptjs';
 import { query, withTransaction } from '../config/db.js';
+import { env } from '../config/env.js';
 import { VOCABULARY_SEED } from '../seeds/vocabularySeed.js';
 
 export const EGG_TYPES_SEED = [
@@ -55,6 +57,7 @@ CREATE TABLE IF NOT EXISTS users (
   streak_days INTEGER NOT NULL DEFAULT 0 CHECK (streak_days >= 0),
   last_activity_date DATE,
   perfect_scores INTEGER NOT NULL DEFAULT 0 CHECK (perfect_scores >= 0),
+  role VARCHAR(16) NOT NULL DEFAULT 'player',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   deleted_at TIMESTAMPTZ
@@ -64,6 +67,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS words_learned INTEGER NOT NULL DEFAUL
 ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_days INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_activity_date DATE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS perfect_scores INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'player';
 
 CREATE INDEX IF NOT EXISTS users_trophy_points_idx ON users (trophy_points DESC, experience DESC, id);
 
@@ -239,6 +243,32 @@ export async function seedVocabularyIfEmpty(client) {
   return { seeded: true, count: inserted.rowCount };
 }
 
+export async function seedDefaultAdminIfMissing(client) {
+  const existingAdmin = await client.query(
+    `SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL LIMIT 1`
+  );
+  if (existingAdmin.rowCount > 0) {
+    return { seeded: false };
+  }
+
+  const adminUsername = (env.ADMIN_USERNAME || 'admin').trim() || 'admin';
+  const adminPassword = env.ADMIN_PASSWORD || '123456';
+  const normalizedName = adminUsername.toLocaleLowerCase('en-US');
+  const pinHash = await bcrypt.hash(adminPassword, 10);
+
+  await client.query(
+    `INSERT INTO users (explorer_name, explorer_name_normalized, pin_hash, role)
+     VALUES ($1, $2, $3, 'admin')
+     ON CONFLICT (explorer_name_normalized) DO UPDATE
+       SET role = 'admin',
+           pin_hash = EXCLUDED.pin_hash,
+           deleted_at = NULL,
+           updated_at = NOW()`,
+    [adminUsername, normalizedName, pinHash]
+  );
+  return { seeded: true, username: adminUsername };
+}
+
 export async function initializeDatabase() {
   await query(SCHEMA_SQL);
 
@@ -266,6 +296,11 @@ export async function initializeDatabase() {
                emoji = COALESCE(pets.emoji, EXCLUDED.emoji)`,
         [pet.name, pet.title, pet.species, pet.emoji, pet.rarity]
       );
+    }
+
+    const adminResult = await seedDefaultAdminIfMissing(client);
+    if (adminResult.seeded) {
+      console.log(`Seeded default admin account "${adminResult.username}".`);
     }
 
     const vocabResult = await seedVocabularyIfEmpty(client);

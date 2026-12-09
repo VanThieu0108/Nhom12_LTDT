@@ -63,7 +63,7 @@ export async function getUserRank(client, userId) {
        SELECT id,
               ROW_NUMBER() OVER (ORDER BY trophy_points DESC, experience DESC, created_at ASC, id ASC) AS rank
        FROM users
-       WHERE deleted_at IS NULL
+       WHERE deleted_at IS NULL AND COALESCE(role, 'player') <> 'admin'
      ) AS ranked
      WHERE ranked.id = $1`,
     [userId]

@@ -46,7 +46,7 @@ export async function quickMatch(request, response) {
     const opponentRes = await client.query(
       `SELECT id, explorer_name, trophy_points, experience
        FROM users
-       WHERE id <> $1 AND deleted_at IS NULL
+       WHERE id <> $1 AND deleted_at IS NULL AND COALESCE(role, 'player') <> 'admin'
        ORDER BY ABS(trophy_points - $2) ASC, random()
        LIMIT 1`,
       [player.id, player.trophy_points]

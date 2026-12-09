@@ -8,7 +8,7 @@ export async function getLeaderboard(request, response) {
   const playersRes = await query(
     `SELECT id, explorer_name, experience, trophy_points, words_learned, streak_days
      FROM users
-     WHERE deleted_at IS NULL
+     WHERE deleted_at IS NULL AND COALESCE(role, 'player') <> 'admin'
      ORDER BY trophy_points DESC, experience DESC, created_at ASC, id ASC
      LIMIT $1`,
     [limit]
