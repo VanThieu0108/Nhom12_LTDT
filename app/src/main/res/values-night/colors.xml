@@ -72,4 +72,21 @@
     <color name="meteor_key_bg">#26335C</color>
     <color name="meteor_text_muted">#AEBBE3</color>
     <color name="match_trail_idle">#32445E</color>
+
+    <!-- Runner Minigame -->
+    <color name="runner_grass">#122B22</color>
+    <color name="runner_road">#1B2638</color>
+    <color name="runner_road_edge">#4B6484</color>
+    <color name="runner_lane_dash">#4A6382</color>
+    <color name="runner_bird_body">#FFCA3A</color>
+    <color name="runner_bird_belly">#FFE599</color>
+    <color name="runner_bird_wing">#FF9624</color>
+    <color name="runner_bird_beak">#FF7847</color>
+    <color name="runner_bird_eye">#162B40</color>
+    <color name="runner_bird_shadow">#66000000</color>
+    <color name="runner_gate_bg">#24344D</color>
+    <color name="runner_gate_border">#4BA6FF</color>
+    <color name="runner_gate_pillar">#2D82E6</color>
+    <color name="runner_gate_text">#ECF3FB</color>
+    <color name="runner_pause_scrim">#B30B1122</color>
 </resources>
