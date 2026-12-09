@@ -11,6 +11,8 @@ import com.example.englishapp.model.GameScore
 import com.example.englishapp.model.Pet
 import com.example.englishapp.model.User
 import com.example.englishapp.model.Word
+import org.json.JSONArray
+import java.io.IOException
 import kotlin.random.Random
 
 class MainViewModel : ViewModel() {
@@ -202,7 +204,7 @@ class MainViewModel : ViewModel() {
     private var matchStageRequestId = 0
     private var matchPreferences: SharedPreferences? = null
 
-    private val offlineMatchWords = listOf(
+    private var offlineMatchWords = listOf(
         Word("Apple", "Quả táo", emptyList(), emptyList()),
         Word("Cat", "Con mèo", emptyList(), emptyList()),
         Word("Dog", "Con chó", emptyList(), emptyList()),
@@ -771,6 +773,7 @@ class MainViewModel : ViewModel() {
 
     fun initializeMatchProgress(context: Context) {
         matchPreferences = context.applicationContext.getSharedPreferences(MATCH_PREFERENCES, Context.MODE_PRIVATE)
+        loadBundledMatchWords(context.applicationContext)
         val saved = matchPreferences ?: return
         val legacyLevel = saved.getInt(KEY_MATCH_LEVEL, 1).coerceIn(1, MATCH_LEVEL_COUNT)
         completedMatchLevels = saved.getString(KEY_COMPLETED_MATCH_LEVELS, "")
@@ -785,6 +788,34 @@ class MainViewModel : ViewModel() {
         unlockedMatchLevel = (completedMatchLevels.maxOrNull()?.plus(1) ?: 1)
             .coerceIn(1, MATCH_LEVEL_COUNT)
         matchGameLevel = unlockedMatchLevel
+    }
+
+    private fun loadBundledMatchWords(context: Context) {
+        try {
+            val json = context.assets.open("match_vocabulary.json")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            val rows = JSONArray(json)
+            val bundledWords = (0 until rows.length()).map { index ->
+                val row = rows.getJSONObject(index)
+                Word(
+                    english = row.getString("wordEn"),
+                    vietnamese = row.getString("meaningVi"),
+                    distractors = emptyList(),
+                    scrambledLetters = emptyList()
+                )
+            }
+            check(bundledWords.size >= MATCH_LEVEL_COUNT * MATCH_PAIR_COUNT) {
+                "Bundled dictionary needs at least ${MATCH_LEVEL_COUNT * MATCH_PAIR_COUNT} unique words."
+            }
+            offlineMatchWords = bundledWords
+        } catch (error: IOException) {
+            Log.e(TAG, "Could not read bundled Match vocabulary.", error)
+        } catch (error: org.json.JSONException) {
+            Log.e(TAG, "Bundled Match vocabulary is invalid.", error)
+        } catch (error: IllegalStateException) {
+            Log.e(TAG, "Bundled Match vocabulary does not contain 50 complete stages.", error)
+        }
     }
 
     fun isMatchLevelUnlocked(level: Int): Boolean = level in 1..unlockedMatchLevel
@@ -828,9 +859,10 @@ class MainViewModel : ViewModel() {
                             Word(word.wordEn, word.meaningVi, emptyList(), emptyList())
                         }
                     },
-                    onFailure = {
-                        Log.w(TAG, "Failed to load Match level $gameLevel", it)
-                        if (gameLevel == 1) offlineMatchWords else emptyList()
+                    onFailure = { error ->
+                        Log.w(TAG, "Failed to load Match level $gameLevel", error)
+                        val localOffset = (gameLevel - 1) * MATCH_PAIR_COUNT
+                        offlineMatchWords.drop(localOffset).take(MATCH_PAIR_COUNT)
                     }
                 )
                 matchPairs = stageWords.take(MATCH_PAIR_COUNT)
@@ -839,12 +871,10 @@ class MainViewModel : ViewModel() {
                 matchStageLoadedFor = gameLevel
                 vocabularyMessage = if (result.isSuccess) {
                     "8 pairs · level $gameLevel"
+                } else if (stageWords.size == MATCH_PAIR_COUNT) {
+                    "Offline dictionary · level $gameLevel"
                 } else {
-                    if (gameLevel == 1) {
-                        "Offline sample · backend unavailable"
-                    } else {
-                        "Vocabulary unavailable · check your connection"
-                    }
+                    "Vocabulary unavailable · check your connection"
                 }
                 notifyVocabularyChanged()
             }

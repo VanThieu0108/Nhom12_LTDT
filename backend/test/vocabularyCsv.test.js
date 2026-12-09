@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { csvObjects, parseCsv } from '../src/utils/csv.js';
 import { parseVocabularyCsv } from '../src/scripts/importVocabulary.js';
 
@@ -35,4 +36,32 @@ test('vocabulary CSV validates rows and normalizes optional media fields', () =>
   assert.throws(() => parseVocabularyCsv(
     'word_en,meaning_vi,difficulty_level,category\nDog,Con chó,0,Animals\n'
   ), /Invalid CSV row 2/);
+});
+
+test('default dictionary provides 50 disjoint eight-word Match stages in increasing difficulty order', async () => {
+  const rows = parseVocabularyCsv(
+    await readFile(new URL('../data/vocabulary.csv', import.meta.url), 'utf8')
+  );
+  const matchWords = rows
+    .filter(({ word_en }) => /^[A-Za-z]{2,12}$/.test(word_en))
+    .sort((left, right) =>
+      left.difficulty_level - right.difficulty_level ||
+      left.word_en.length - right.word_en.length ||
+      left.word_en.toLowerCase().localeCompare(right.word_en.toLowerCase())
+    );
+
+  assert.ok(matchWords.length >= 50 * 8);
+  const stages = Array.from({ length: 50 }, (_, stage) =>
+    matchWords.slice(stage * 8, stage * 8 + 8)
+  );
+  assert.ok(stages.every((stage) => stage.length === 8));
+
+  const stageWords = stages.flat().map(({ word_en }) => word_en.toLowerCase());
+  assert.equal(new Set(stageWords).size, stageWords.length);
+  for (let stage = 1; stage < stages.length; stage += 1) {
+    assert.ok(
+      stages[stage][0].difficulty_level >= stages[stage - 1][0].difficulty_level,
+      `Stage ${stage + 1} should not be easier than stage ${stage}`
+    );
+  }
 });

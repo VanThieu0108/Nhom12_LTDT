@@ -6,7 +6,7 @@ Node.js 20+, PostgreSQL 13+, Express, Redis and Socket.IO API. This folder is in
 
 1. Copy `.env.example` to `.env` and set a unique `JWT_SECRET` (at least 32 characters).
 2. Run `docker compose up -d` to start local PostgreSQL and Redis, then run `npm install`.
-3. Run `npm run migrate` to create the schema and seed sample vocabulary and pets.
+3. Run `npm run migrate` to create the schema and seed sample vocabulary, pets, and the bundled vocabulary dictionary. The dictionary import is safe to repeat and skips existing entries.
 4. Run `npm run dev`. `GET /health` checks PostgreSQL and Redis.
 
 The Compose defaults are for local development only and bind databases to loopback.
@@ -62,7 +62,12 @@ from quiz questions in `vocabulary`. Quiz-question levels also include category,
 phonetic, and image metadata, so existing lesson routes keep working.
 The Word Match trail requests eight unique words per stage using the global
 difficulty order (dictionary tier, then word length), with an offset of
-`(stage - 1) * 8`.
+`(stage - 1) * 8`. The migration command imports the bundled 1,000-word CSV,
+providing enough distinct short words for all 50 stages; each stage uses its
+own non-overlapping section of the ordered dictionary. The Android app also
+bundles the 921 eligible unique entries and uses the matching stage locally if
+the API is unavailable. Re-run `npm run migrate` after deploying this change
+so existing databases receive the bundled words.
 Listening uses the same global tier/length difficulty order and requests ten
 unique words or phrases per lesson with `offset=(level - 1) * 20`. The 20-row
 stride spreads 50 lessons across the dictionary's three difficulty tiers while

@@ -2,8 +2,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { pool, withTransaction } from '../config/db.js';
+import { importVocabulary, parseVocabularyCsv } from './importVocabulary.js';
 
 const directory = join(dirname(fileURLToPath(import.meta.url)), '../models/migrations');
+const vocabularyFile = join(dirname(fileURLToPath(import.meta.url)), '../../data/vocabulary.csv');
 
 try {
   await pool.query(`
@@ -23,6 +25,13 @@ try {
     });
     console.log(`Applied migration ${file}`);
   }
+
+  const vocabularyRows = parseVocabularyCsv(await readFile(vocabularyFile, 'utf8'));
+  const vocabularyResult = await importVocabulary(vocabularyRows);
+  console.log(
+    `Vocabulary seed ready: ${vocabularyResult.inserted} inserted, ` +
+    `${vocabularyResult.skipped} existing (${vocabularyResult.total} rows).`
+  );
 } catch (error) {
   console.error('Database migration failed', error);
   process.exitCode = 1;
