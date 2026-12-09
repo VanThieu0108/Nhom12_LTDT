@@ -210,37 +210,61 @@ CREATE TABLE IF NOT EXISTS battle_matches (
 );
 
 CREATE INDEX IF NOT EXISTS battle_matches_user_created_idx ON battle_matches(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS app_seeds (
+  name TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
+const VOCABULARY_SEED_KEY = 'vocabulary_csv_1000_v1';
+
 export async function seedVocabularyIfEmpty(client) {
-  const countResult = await client.query('SELECT COUNT(*)::int AS count FROM vocabulary_words');
-  if (countResult.rows[0].count > 0) {
-    return { seeded: false, count: countResult.rows[0].count };
+  const [countResult, seedMarkerResult] = await Promise.all([
+    client.query('SELECT COUNT(*)::int AS count FROM vocabulary_words'),
+    client.query('SELECT 1 FROM app_seeds WHERE name = $1', [VOCABULARY_SEED_KEY])
+  ]);
+
+  const existingCount = countResult.rows[0].count;
+  if (existingCount > 0 && seedMarkerResult.rowCount > 0) {
+    return { seeded: false, count: existingCount, inserted: 0 };
   }
 
-  const values = [];
-  const placeholders = VOCABULARY_SEED.map((word, index) => {
-    const base = index * 7;
-    values.push(
-      word.word_en,
-      word.meaning_vi,
-      word.difficulty_level,
-      word.category,
-      word.phonetic ?? null,
-      word.audio_url ?? null,
-      word.image_url ?? null
-    );
-    return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
-  });
+  let inserted = 0;
+  const chunkSize = 250;
+  for (let start = 0; start < VOCABULARY_SEED.length; start += chunkSize) {
+    const chunk = VOCABULARY_SEED.slice(start, start + chunkSize);
+    const values = [];
+    const placeholders = chunk.map((word, index) => {
+      const base = index * 7;
+      values.push(
+        word.word_en,
+        word.meaning_vi,
+        word.difficulty_level,
+        word.category,
+        word.phonetic ?? null,
+        word.audio_url ?? null,
+        word.image_url ?? null
+      );
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
+    });
 
-  const inserted = await client.query(
-    `INSERT INTO vocabulary_words
-       (word_en, meaning_vi, difficulty_level, category, phonetic, audio_url, image_url)
-     VALUES ${placeholders.join(', ')}
-     ON CONFLICT DO NOTHING`,
-    values
+    const result = await client.query(
+      `INSERT INTO vocabulary_words
+         (word_en, meaning_vi, difficulty_level, category, phonetic, audio_url, image_url)
+       VALUES ${placeholders.join(', ')}
+       ON CONFLICT DO NOTHING`,
+      values
+    );
+    inserted += result.rowCount;
+  }
+
+  await client.query(
+    'INSERT INTO app_seeds (name) VALUES ($1) ON CONFLICT (name) DO NOTHING',
+    [VOCABULARY_SEED_KEY]
   );
-  return { seeded: true, count: inserted.rowCount };
+
+  return { seeded: true, count: existingCount + inserted, inserted };
 }
 
 export async function seedDefaultAdminIfMissing(client) {
@@ -305,7 +329,7 @@ export async function initializeDatabase() {
 
     const vocabResult = await seedVocabularyIfEmpty(client);
     if (vocabResult.seeded) {
-      console.log(`Seeded ${vocabResult.count} sample words into vocabulary_words.`);
+      console.log(`Seeded ${vocabResult.inserted} words into vocabulary_words (total ${vocabResult.count}).`);
     }
 
     const questionCountRes = await client.query('SELECT COUNT(*)::int AS count FROM vocabulary');
