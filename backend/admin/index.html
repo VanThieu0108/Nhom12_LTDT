@@ -31,7 +31,7 @@
           <button class="nav-item" data-page="users"><span>♙</span>Người chơi</button>
           <button class="nav-item" data-page="words"><span>⌕</span>Từ vựng</button>
           <button class="nav-item" data-page="vocabulary"><span>▤</span>Câu hỏi</button>
-          <button class="nav-item" data-page="pets"><span>♧</span>Thú cưng</button>
+          <button class="nav-item" data-page="pets"><span>♧</span>Quản lý Linh thú</button>
         </nav>
         <div class="sidebar-bottom">
           <div class="admin-label"><span class="admin-avatar">A</span><span>Quản trị viên<small>Quản lý nội dung</small></span></div>
@@ -85,9 +85,9 @@
 
         <section id="page-pets" class="page-section" hidden>
           <div class="panel">
-            <div class="panel-heading"><div><h2>Bộ sưu tập thú cưng</h2><p>Quản lý danh sách thú cưng và độ hiếm trong game.</p></div><button id="add-pet-btn" class="primary-btn">＋ Thêm thú cưng</button></div>
+            <div class="panel-heading"><div><h2>Quản lý Linh thú</h2><p>Thêm, sửa, xóa linh thú, độ hiếm và hình ảnh lưu trực tiếp vào PostgreSQL.</p></div><button id="add-pet-btn" class="primary-btn">＋ Thêm linh thú</button></div>
             <div id="pet-grid" class="pet-grid"></div>
-            <p id="pets-empty" class="empty-state" hidden>Chưa có thú cưng nào.</p>
+            <p id="pets-empty" class="empty-state" hidden>Chưa có linh thú nào.</p>
           </div>
         </section>
       </main>
@@ -134,16 +134,32 @@
 
     <dialog id="pet-dialog" class="edit-dialog">
       <form id="pet-form">
-        <div class="dialog-heading"><div><p class="eyebrow">BỘ SƯU TẬP</p><h2 id="pet-dialog-title">Thêm thú cưng</h2></div><button type="button" class="icon-btn" data-close="pet-dialog" aria-label="Đóng">×</button></div>
+        <div class="dialog-heading"><div><p class="eyebrow">QUẢN LÝ LINH THÚ</p><h2 id="pet-dialog-title">Thêm linh thú</h2></div><button type="button" class="icon-btn" data-close="pet-dialog" aria-label="Đóng">×</button></div>
         <input name="id" type="hidden">
+        <input name="imageData" type="hidden">
         <div class="form-grid">
-          <label>Tên<input name="name" maxlength="48" required></label>
-          <label>Loài<input name="species" maxlength="48" required></label>
-          <label>Độ hiếm<select name="rarity" required><option value="common">Thường</option><option value="rare">Hiếm</option><option value="epic">Sử thi</option><option value="legendary">Huyền thoại</option></select></label>
-          <label>Ảnh URL (không bắt buộc)<input name="imageUrl" type="url" maxlength="2048"></label>
+          <label>Tên linh thú<input name="name" maxlength="48" required></label>
+          <label>Độ hiếm<select name="rarity" required><option value="common">Common (Phổ thông)</option><option value="rare">Rare (Hiếm)</option><option value="epic">Epic (Sử thi)</option><option value="legendary">Legendary (Huyền thoại)</option></select></label>
+          <label>Chi phí mở khóa (Xu)<input name="unlockCost" type="number" min="0" max="100000" value="50"></label>
+          <label>Icon mặc định (Emoji)<input name="emoji" maxlength="16" placeholder="🐲"></label>
+          <label class="full-field">Mô tả<textarea name="description" rows="2" maxlength="500" placeholder="Mô tả ngắn về linh thú..."></textarea></label>
+          <label class="full-field">Chọn ảnh linh thú khổ dọc từ máy tính (nén tự động, rộng tối đa 400px)
+            <input id="pet-image-file" type="file" accept="image/*">
+          </label>
+          <div class="full-field pet-preview-row">
+            <div class="pet-preview-box">
+              <img id="pet-image-preview" alt="Xem trước linh thú" hidden>
+              <span id="pet-image-placeholder">🐾</span>
+            </div>
+            <div class="pet-preview-meta">
+              <p id="pet-image-status" class="muted">Chưa chọn ảnh (có thể dùng URL hoặc icon mặc định).</p>
+              <button type="button" id="pet-clear-image" class="secondary-btn" hidden>Xóa ảnh</button>
+            </div>
+          </div>
+          <label class="full-field">Hoặc nhập URL ảnh (không bắt buộc)<input name="imageUrl" maxlength="2048" placeholder="https://..."></label>
         </div>
         <p id="pet-form-error" class="error-text" role="alert"></p>
-        <div class="dialog-actions"><button type="button" class="secondary-btn" data-close="pet-dialog">Hủy</button><button type="submit" class="primary-btn">Lưu thú cưng</button></div>
+        <div class="dialog-actions"><button type="button" class="secondary-btn" data-close="pet-dialog">Hủy</button><button type="submit" class="primary-btn">Lưu linh thú</button></div>
       </form>
     </dialog>
   </body>

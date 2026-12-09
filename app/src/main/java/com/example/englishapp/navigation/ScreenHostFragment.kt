@@ -21,12 +21,21 @@ class ScreenHostFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val route = requireArguments().getString(ARG_ROUTE).orEmpty()
+        if (route == AppNavigation.ROUTE_PETS) {
+            val activity = requireActivity() as? MainActivityNavigation
+            activity?.appNavigation?.mainViewModel?.refreshPetStateOnOpen(force = true)
+        }
         renderScreen()
     }
 
     override fun onResume() {
         super.onResume()
         val activity = requireActivity() as MainActivityNavigation
+        val route = requireArguments().getString(ARG_ROUTE).orEmpty()
+        if (route == AppNavigation.ROUTE_PETS) {
+            activity.appNavigation.mainViewModel.refreshPetStateOnOpen()
+        }
         val listener = {
             if (renderedVersion != activity.appNavigation.mainViewModel.vocabularyVersion &&
                 requireArguments().getString(ARG_ROUTE).orEmpty() !in setOf("login", "register")

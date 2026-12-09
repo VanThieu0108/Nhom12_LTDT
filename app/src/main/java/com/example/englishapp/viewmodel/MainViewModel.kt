@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import com.example.englishapp.data.ApiClient
 import com.example.englishapp.data.ArenaRepository
 import com.example.englishapp.data.MinigameRepository
+import com.example.englishapp.data.PetImageLoader
 import com.example.englishapp.data.PetRepository
 import com.example.englishapp.data.UserProgressRepository
 import com.example.englishapp.data.VocabularyRepository
@@ -21,7 +22,6 @@ import com.example.englishapp.model.MinigameRecord
 import com.example.englishapp.model.Pet
 import com.example.englishapp.model.QuickMatchResult
 import com.example.englishapp.model.ShopEgg
-import com.example.englishapp.model.StartIncubatorResult
 import com.example.englishapp.model.User
 import com.example.englishapp.model.Word
 import org.json.JSONArray
@@ -333,9 +333,7 @@ class MainViewModel : ViewModel() {
         ShopEgg("epic", "Trứng Sử Thi", 400, 7200, mapOf("common" to 5, "rare" to 20, "epic" to 55, "legendary" to 20), "Trứng ma thuật vũ trụ huyền bí, mang linh hồn rồng thần & kỳ lân.")
     )
         private set
-    var eggInventory: Map<String, Int> = mapOf("common" to 0, "rare" to 0, "epic" to 0)
-        private set
-    var activeIncubator: ActiveIncubator? = null
+    var activeIncubators: List<ActiveIncubator> = emptyList()
         private set
     var isPetLoading = false
         private set
@@ -345,6 +343,7 @@ class MainViewModel : ViewModel() {
         private set
     var petErrorMessage: String? = null
         private set
+    private var lastPetSyncWallMs = 0L
 
     var minigameRecords: Map<String, MinigameRecord> = emptyMap()
         private set
@@ -1775,8 +1774,7 @@ class MainViewModel : ViewModel() {
         battleError = null
         leaderboardError = null
         petErrorMessage = null
-        eggInventory = mapOf("common" to 0, "rare" to 0, "epic" to 0)
-        activeIncubator = null
+        activeIncubators = emptyList()
         minigameRecords = emptyMap()
         leaderboardPlayers = emptyList()
         lastSubmittedRunnerDistance = 0
@@ -1899,7 +1897,14 @@ class MainViewModel : ViewModel() {
     }
 
     fun ensurePetStateLoaded() {
-        if (!ApiClient.hasToken() || hasLoadedPetState || isPetLoading) return
+        refreshPetStateOnOpen()
+    }
+
+    fun refreshPetStateOnOpen(force: Boolean = false) {
+        if (!ApiClient.hasToken() || isPetLoading) return
+        val now = System.currentTimeMillis()
+        if (!force && hasLoadedPetState && (now - lastPetSyncWallMs) < 1_500L) return
+        lastPetSyncWallMs = now
         loadPetState()
     }
 
@@ -1907,6 +1912,8 @@ class MainViewModel : ViewModel() {
         if (!ApiClient.hasToken()) return
         isPetLoading = true
         petErrorMessage = null
+        lastPetSyncWallMs = System.currentTimeMillis()
+        PetImageLoader.invalidate()
         PetRepository.fetchState { result ->
             Handler(Looper.getMainLooper()).post {
                 isPetLoading = false
@@ -1914,9 +1921,8 @@ class MainViewModel : ViewModel() {
                     hasLoadedPetState = true
                     user = user.copy(coins = state.coins)
                     if (state.shopEggs.isNotEmpty()) shopEggs = state.shopEggs
-                    eggInventory = state.eggInventory
-                    activeIncubator = state.activeIncubator
-                    if (state.pets.isNotEmpty()) pets = state.pets
+                    activeIncubators = state.activeIncubators
+                    pets = state.catalog
                 }.onFailure { error ->
                     petErrorMessage = error.message
                     Log.w(TAG, "Failed to fetch /api/v1/pets/state", error)
@@ -1926,19 +1932,19 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun buyEgg(eggType: String, onFinished: (Result<BuyEggResult>) -> Unit) {
+    fun buyEggIntoIncubator(eggType: String, onFinished: (Result<BuyEggResult>) -> Unit) {
         if (!ApiClient.hasToken()) {
             onFinished(Result.failure(IllegalStateException("Vui lòng đăng nhập để mua trứng.")))
             return
         }
         if (petActionInProgress) return
         petActionInProgress = true
-        PetRepository.buyEgg(eggType, 1) { result ->
+        PetRepository.buyEggIntoIncubator(eggType) { result ->
             Handler(Looper.getMainLooper()).post {
                 petActionInProgress = false
                 result.onSuccess { bought ->
                     user = user.copy(coins = bought.coins)
-                    eggInventory = bought.eggInventory
+                    activeIncubators = bought.activeIncubators
                     notifyVocabularyChanged()
                 }
                 onFinished(result)
@@ -1946,39 +1952,22 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun startIncubator(eggType: String, onFinished: (Result<StartIncubatorResult>) -> Unit) {
+    fun hatchIncubator(
+        incubatorId: String,
+        instant: Boolean = false,
+        onFinished: (Result<HatchPetResult>) -> Unit
+    ) {
         if (!ApiClient.hasToken()) {
-            onFinished(Result.failure(IllegalStateException("Vui lòng đăng nhập để ấp trứng.")))
+            onFinished(Result.failure(IllegalStateException("Vui lòng đăng nhập để nở trứng.")))
             return
         }
         if (petActionInProgress) return
         petActionInProgress = true
-        PetRepository.startIncubator(eggType) { result ->
-            Handler(Looper.getMainLooper()).post {
-                petActionInProgress = false
-                result.onSuccess { started ->
-                    activeIncubator = started.incubator
-                    eggInventory = started.eggInventory
-                    notifyVocabularyChanged()
-                }
-                onFinished(result)
-            }
-        }
-    }
-
-    fun hatchIncubator(onFinished: (Result<HatchPetResult>) -> Unit) {
-        if (!ApiClient.hasToken()) {
-            onFinished(Result.failure(IllegalStateException("Vui lòng đăng nhập để mở trứng.")))
-            return
-        }
-        if (petActionInProgress) return
-        petActionInProgress = true
-        val incubatorId = activeIncubator?.id
-        PetRepository.hatchIncubator(incubatorId) { result ->
+        PetRepository.hatchIncubator(incubatorId, instant) { result ->
             Handler(Looper.getMainLooper()).post {
                 petActionInProgress = false
                 result.onSuccess { hatched ->
-                    activeIncubator = null
+                    activeIncubators = hatched.activeIncubators
                     pets = pets.map { existing ->
                         if (existing.id == hatched.pet.id || existing.name == hatched.pet.name) {
                             hatched.pet

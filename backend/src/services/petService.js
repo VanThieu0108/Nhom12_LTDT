@@ -30,7 +30,8 @@ export function pickRarityByDropRates(dropRates, availableRarities = null, rng =
 
 export async function pickRandomPetByDropRates(client, dropRates, rng = Math.random) {
   const petsResult = await client.query(
-    `SELECT id, name, title, species, emoji, rarity, image_url
+    `SELECT id, name, title, species, emoji, rarity, description,
+            COALESCE(image_data, image_url) AS image_data, image_url, unlock_cost
      FROM pets
      ORDER BY name`
   );

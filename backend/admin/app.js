@@ -7,15 +7,15 @@ const pageNames = {
   users: 'Người chơi',
   words: 'Từ vựng',
   vocabulary: 'Câu hỏi',
-  pets: 'Thú cưng'
+  pets: 'Quản lý Linh thú'
 };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeText = (value) => String(value ?? '');
 const dateText = (value) => value ? new Date(value).toLocaleString('vi-VN') : '—';
 const zoneNames = { listening: 'Nghe', speaking: 'Nói', reading: 'Đọc', writing: 'Viết' };
-const rarityNames = { common: 'Thường', rare: 'Hiếm', epic: 'Sử thi', legendary: 'Huyền thoại' };
-const rarityClass = { common: 'green', rare: '', epic: 'orange', legendary: 'orange' };
+const rarityNames = { common: 'Common · Phổ thông', rare: 'Rare · Hiếm', epic: 'Epic · Sử thi', legendary: 'Legendary · Huyền thoại' };
+const rarityClass = { common: 'green', rare: 'blue', epic: 'purple', legendary: 'orange' };
 
 function showToast(message) {
   const toast = $('#toast');
@@ -231,23 +231,29 @@ async function loadPets() {
       card.className = 'pet-card';
       const art = document.createElement('div');
       art.className = 'pet-art';
-      if (pet.image_url) {
+      const src = pet.image_data || pet.image_url;
+      if (src) {
         const image = document.createElement('img');
-        image.src = pet.image_url;
+        image.src = src;
         image.alt = pet.name;
         image.loading = 'lazy';
         art.append(image);
-      } else art.textContent = '🐾';
+      } else art.textContent = pet.emoji || '🐾';
       const info = document.createElement('div');
       info.className = 'pet-info';
       const name = document.createElement('strong');
       name.textContent = pet.name;
-      const species = document.createElement('small');
-      species.textContent = `${pet.species} · ${pet.owners} người sở hữu`;
+      const meta = document.createElement('small');
+      meta.textContent = `${pet.unlock_cost ?? 50} Xu · ${pet.owners} người sở hữu`;
+      const desc = document.createElement('div');
+      desc.className = 'pet-desc';
+      desc.textContent = pet.description || '';
       const rarity = document.createElement('span');
       rarity.className = `badge ${rarityClass[pet.rarity] || ''}`;
-      rarity.textContent = rarityNames[pet.rarity];
-      info.append(name, species, rarity);
+      rarity.textContent = rarityNames[pet.rarity] || pet.rarity;
+      info.append(name, meta);
+      if (pet.description) info.append(desc);
+      info.append(rarity);
       const actions = document.createElement('div');
       actions.className = 'pet-card-actions';
       const edit = document.createElement('button');
@@ -311,15 +317,70 @@ function openQuestionDialog(question = null) {
   $('#question-dialog').showModal();
 }
 
+function updatePetPreview(src, statusText = '') {
+  const preview = $('#pet-image-preview');
+  const placeholder = $('#pet-image-placeholder');
+  const clearBtn = $('#pet-clear-image');
+  const statusEl = $('#pet-image-status');
+  if (src) {
+    preview.src = src;
+    preview.hidden = false;
+    placeholder.hidden = true;
+    clearBtn.hidden = false;
+    statusEl.textContent = statusText || (src.startsWith('data:') ? `Đã nén ảnh Base64 (${Math.round(src.length / 1024)} KB)` : 'Đang dùng ảnh từ URL');
+  } else {
+    preview.removeAttribute('src');
+    preview.hidden = true;
+    placeholder.hidden = false;
+    clearBtn.hidden = true;
+    statusEl.textContent = statusText || 'Chưa chọn ảnh (có thể dùng URL hoặc icon mặc định).';
+  }
+}
+
+function resizeImageToBase64(file, maxWidth = 400, maxHeight = 800) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc file ảnh.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('File ảnh không hợp lệ.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width, maxHeight / img.height);
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        let dataUrl = canvas.toDataURL('image/webp', 0.85);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        }
+        resolve({ dataUrl, width, height });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function openPetDialog(pet = null) {
   const form = $('#pet-form');
   form.reset();
+  const src = pet?.image_data || pet?.image_url || '';
   form.elements.id.value = pet?.id || '';
   form.elements.name.value = pet?.name || '';
-  form.elements.species.value = pet?.species || '';
   form.elements.rarity.value = pet?.rarity || 'common';
-  form.elements.imageUrl.value = pet?.image_url || '';
-  $('#pet-dialog-title').textContent = pet ? 'Chỉnh sửa thú cưng' : 'Thêm thú cưng';
+  form.elements.unlockCost.value = pet?.unlock_cost ?? 50;
+  form.elements.emoji.value = pet?.emoji || '';
+  form.elements.description.value = pet?.description || '';
+  form.elements.imageData.value = src;
+  form.elements.imageUrl.value = src.startsWith('http') ? src : '';
+  $('#pet-image-placeholder').textContent = pet?.emoji || '🐾';
+  updatePetPreview(src);
+  $('#pet-dialog-title').textContent = pet ? 'Chỉnh sửa linh thú' : 'Thêm linh thú mới';
   $('#pet-form-error').textContent = '';
   $('#pet-dialog').showModal();
 }
@@ -426,21 +487,58 @@ $('#question-form').addEventListener('submit', async (event) => {
   } catch (error) { $('#question-form-error').textContent = error.message; }
 });
 
+$('#pet-image-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  $('#pet-form-error').textContent = '';
+  try {
+    const { dataUrl, width, height } = await resizeImageToBase64(file, 400, 800);
+    const form = $('#pet-form');
+    form.elements.imageData.value = dataUrl;
+    form.elements.imageUrl.value = '';
+    updatePetPreview(dataUrl, `Đã nén ${width}×${height}px (${Math.round(dataUrl.length / 1024)} KB)`);
+  } catch (error) {
+    $('#pet-form-error').textContent = error.message;
+  }
+});
+
+$('#pet-clear-image').addEventListener('click', () => {
+  const form = $('#pet-form');
+  form.elements.imageData.value = '';
+  form.elements.imageUrl.value = '';
+  $('#pet-image-file').value = '';
+  updatePetPreview('');
+});
+
+$('#pet-form').elements.imageUrl.addEventListener('input', (event) => {
+  const url = event.target.value.trim();
+  const form = $('#pet-form');
+  if (url) {
+    form.elements.imageData.value = url;
+    updatePetPreview(url, 'Đang dùng ảnh từ URL');
+  } else if (!form.elements.imageData.value.startsWith('data:')) {
+    form.elements.imageData.value = '';
+    updatePetPreview('');
+  }
+});
+
 $('#pet-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const id = form.elements.id.value;
-  const imageUrl = form.elements.imageUrl.value.trim();
+  const imageData = form.elements.imageData.value.trim() || form.elements.imageUrl.value.trim() || null;
   const payload = {
     name: form.elements.name.value.trim(),
-    species: form.elements.species.value.trim(),
     rarity: form.elements.rarity.value,
-    imageUrl: imageUrl || null
+    unlock_cost: Number(form.elements.unlockCost.value || 50),
+    emoji: form.elements.emoji.value.trim() || null,
+    description: form.elements.description.value.trim() || null,
+    image_data: imageData
   };
   try {
     await api(`/pets${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
     $('#pet-dialog').close();
-    showToast(id ? 'Đã cập nhật thú cưng.' : 'Đã thêm thú cưng.');
+    showToast(id ? 'Đã cập nhật linh thú.' : 'Đã thêm linh thú mới.');
     loadPets();
     loadOverview();
   } catch (error) { $('#pet-form-error').textContent = error.message; }
