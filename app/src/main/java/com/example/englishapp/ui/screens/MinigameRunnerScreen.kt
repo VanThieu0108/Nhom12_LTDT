@@ -5,10 +5,14 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.util.TypedValue
 import android.view.Choreographer
 import android.view.GestureDetector
 import android.view.Gravity
@@ -80,42 +84,8 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
         )
     })
 
-    val previewWords = viewModel.words.distinctBy { it.english.trim().lowercase() }
-    var cycleOffset = 0
-
-    fun fillSampleGateLabels(target: Array<String>) {
-        if (previewWords.isEmpty()) {
-            target[0] = "APPLE"
-            target[1] = "CAT"
-            target[2] = "DOG"
-            return
-        }
-        for (i in 0 until 3) {
-            target[i] = previewWords[(cycleOffset + i) % previewWords.size].english.uppercase()
-        }
-        cycleOffset = (cycleOffset + 1) % previewWords.size
-    }
-
-    page.addView(UiKit.card(context, padding = 14).apply {
-        gravity = Gravity.CENTER_HORIZONTAL
-        addView(
-            UiKit.text(
-                context,
-                "Swipe left/right or tap a lane to fly through the gates",
-                13,
-                UiKit.textSecondary(context),
-                true,
-                Gravity.CENTER
-            )
-        )
-    })
-
-    trackView = RunnerTrackView(
-        context = context,
-        onGatePassed = { labels -> fillSampleGateLabels(labels) }
-    ).apply {
-        minimumHeight = UiKit.dp(context, 260)
-        fillSampleGateLabels(currentGateLabels())
+    trackView = RunnerTrackView(context).apply {
+        minimumHeight = UiKit.dp(context, 300)
     }
     page.addView(trackView, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -180,54 +150,52 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
     return page
 }
 
-private class RunnerTrackView(
-    context: Context,
-    private val onGatePassed: (Array<String>) -> Unit
-) : View(context) {
+private class RunnerTrackView(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density
     private val cornerRadiusPx = UiKit.dimen(context, R.dimen.radius_xl).toFloat()
 
+    // Theme colors resolved once
+    private val skyTopColor = UiKit.color(context, R.color.runner_sky_top)
+    private val skyBottomColor = UiKit.color(context, R.color.runner_sky_bottom)
+    private val groundTopColor = UiKit.color(context, R.color.runner_ground_top)
+    private val groundBottomColor = UiKit.color(context, R.color.runner_ground_bottom)
+    private val birdBlueLight = UiKit.color(context, R.color.runner_bird_blue_light)
+    private val birdBlueMid = UiKit.color(context, R.color.runner_bird_body)
+    private val birdBlueDark = UiKit.color(context, R.color.runner_bird_blue_dark)
+
     // Pre-allocated Paints (zero allocation in onDraw)
-    private val grassPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = UiKit.color(context, R.color.runner_grass)
+    private val skyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiKit.color(context, R.color.runner_cloud)
     }
+    private val groundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val roadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiKit.color(context, R.color.runner_road)
     }
     private val roadEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiKit.color(context, R.color.runner_road_edge)
-        strokeWidth = 3f * density
+        strokeWidth = 2.5f * density
+    }
+    private val guardrailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiKit.color(context, R.color.runner_guardrail)
+    }
+    private val guardrailHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiKit.color(context, R.color.runner_guardrail_highlight)
     }
     private val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiKit.color(context, R.color.runner_lane_dash)
-        strokeWidth = 3f * density
         strokeCap = Paint.Cap.ROUND
-    }
-    private val gateBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = UiKit.color(context, R.color.runner_gate_bg)
-    }
-    private val gateBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = UiKit.color(context, R.color.runner_gate_border)
-        strokeWidth = 2.5f * density
-    }
-    private val gatePillarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = UiKit.color(context, R.color.runner_gate_pillar)
-    }
-    private val gateTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = UiKit.color(context, R.color.runner_gate_text)
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
     }
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiKit.color(context, R.color.runner_bird_shadow)
     }
-    private val birdBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = UiKit.color(context, R.color.runner_bird_body)
-    }
+    private val birdBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val birdBellyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiKit.color(context, R.color.runner_bird_belly)
+    }
+    private val birdShinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = UiKit.color(context, R.color.runner_bird_shine)
     }
     private val birdWingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiKit.color(context, R.color.runner_bird_wing)
@@ -247,32 +215,58 @@ private class RunnerTrackView(
     private val pauseTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
-        textSize = 24f * resources.displayMetrics.scaledDensity
+        textSize = spToPx(24f)
         typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
     }
     private val pauseSubTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xDDFFFFFF.toInt()
         textAlign = Paint.Align.CENTER
-        textSize = 14f * resources.displayMetrics.scaledDensity
+        textSize = spToPx(14f)
         typeface = Typeface.create("sans-serif-rounded", Typeface.NORMAL)
     }
 
-    // Pre-allocated geometry & buffers
+    // Pre-allocated geometry & cached perspective paths
     private val clipPath = Path()
     private val clipRect = RectF()
+    private val roadPath = Path()
+    private val leftGuardrailPath = Path()
+    private val rightGuardrailPath = Path()
+    private val leftGuardrailTopPath = Path()
+    private val rightGuardrailTopPath = Path()
     private val rectF = RectF()
-    private val pillarRectF = RectF()
     private val wingRectF = RectF()
     private val shadowRectF = RectF()
     private val beakPath = Path()
-    private val gateLabels = Array(3) { "" }
+
+    // Pre-allocated cloud data (normalized x, y, radiusPx-scale, speedFraction/sec)
+    private val cloudCount = 4
+    private val cloudNormX = floatArrayOf(0.18f, 0.56f, 0.88f, 0.36f)
+    private val cloudNormY = floatArrayOf(0.10f, 0.16f, 0.08f, 0.22f)
+    private val cloudScale = floatArrayOf(1.05f, 0.85f, 1.15f, 0.72f)
+    private val cloudSpeed = floatArrayOf(0.018f, 0.013f, 0.022f, 0.011f)
+
+    // Perspective constants (z in [zNear..zFar])
+    private val zNear = 1.0f
+    private val zFar = 10.0f
+    private val minScale = zNear / zFar
+    private val dashSpacingZ = 1.15f
+    private val dashLengthZ = 0.52f
+
+    // Cached layout metrics computed in onSizeChanged
+    private var horizonY = 0f
+    private var centerX = 0f
+    private var horizonRoadW = 0f
+    private var bottomRoadW = 0f
+    private var birdRadius = 0f
+    private var baseBirdY = 0f
+    private var birdRoadW = 0f
 
     // Game motion state
     private var targetLane = 1
     private var currentLanePos = 1f
     private var flightTime = 0f
-    private var roadScroll = 0f
-    private var gateProgress = 0.05f
+    private var dashScrollZ = 0f
+    private var speedZ = 3.2f
     private var isPaused = false
     private var loopRunning = false
     private var lastFrameNanos = 0L
@@ -339,7 +333,8 @@ private class RunnerTrackView(
         }
     }
 
-    fun currentGateLabels(): Array<String> = gateLabels
+    private fun spToPx(sp: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
 
     fun setTargetLane(lane: Int) {
         if (isPaused) return
@@ -381,17 +376,23 @@ private class RunnerTrackView(
 
     private fun updateSimulation(dt: Float) {
         flightTime += dt
-        val lerpFactor = min(1f, dt * 14f)
+        val lerpFactor = min(1f, dt * 13f)
         currentLanePos += (targetLane - currentLanePos) * lerpFactor
 
-        val dashPeriod = 54f * density
-        roadScroll = (roadScroll + 260f * density * dt) % dashPeriod
-
-        gateProgress += dt * 0.34f
-        if (gateProgress >= 1.0f) {
-            gateProgress = 0.02f
-            onGatePassed(gateLabels)
+        // Clouds drift slowly across the sky
+        for (i in 0 until cloudCount) {
+            var nx = cloudNormX[i] + cloudSpeed[i] * dt
+            if (nx > 1.22f) nx = -0.22f
+            cloudNormX[i] = nx
         }
+
+        // Lane dashes scroll from horizon toward bottom matching game speed
+        dashScrollZ = (dashScrollZ + speedZ * dt) % dashSpacingZ
+    }
+
+    private fun perspectiveT(z: Float): Float {
+        val scale = zNear / z.coerceIn(zNear, zFar)
+        return ((scale - minScale) / (1f - minScale)).coerceIn(0f, 1f)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -404,9 +405,88 @@ private class RunnerTrackView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0 || h <= 0) return
+
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        centerX = wf * 0.5f
+        horizonY = hf * 0.35f
+        horizonRoadW = wf * 0.16f
+        bottomRoadW = wf * 0.94f
+
+        // Shaders prepared once in onSizeChanged
+        skyPaint.shader = LinearGradient(
+            0f, 0f, 0f, horizonY,
+            skyTopColor, skyBottomColor, Shader.TileMode.CLAMP
+        )
+        groundPaint.shader = LinearGradient(
+            0f, horizonY, 0f, hf,
+            groundTopColor, groundBottomColor, Shader.TileMode.CLAMP
+        )
+
         clipPath.reset()
-        clipRect.set(0f, 0f, w.toFloat(), h.toFloat())
+        clipRect.set(0f, 0f, wf, hf)
         clipPath.addRoundRect(clipRect, cornerRadiusPx, cornerRadiusPx, Path.Direction.CW)
+
+        val topLeft = centerX - horizonRoadW / 2f
+        val topRight = centerX + horizonRoadW / 2f
+        val botLeft = centerX - bottomRoadW / 2f
+        val botRight = centerX + bottomRoadW / 2f
+
+        roadPath.reset()
+        roadPath.moveTo(topLeft, horizonY)
+        roadPath.lineTo(topRight, horizonY)
+        roadPath.lineTo(botRight, hf)
+        roadPath.lineTo(botLeft, hf)
+        roadPath.close()
+
+        val railTopW = 5f * density
+        val railBotW = 16f * density
+        val railTopInset = 2.5f * density
+        val railBotInset = 7f * density
+
+        leftGuardrailPath.reset()
+        leftGuardrailPath.moveTo(topLeft - railTopW, horizonY)
+        leftGuardrailPath.lineTo(topLeft, horizonY)
+        leftGuardrailPath.lineTo(botLeft, hf)
+        leftGuardrailPath.lineTo(botLeft - railBotW, hf)
+        leftGuardrailPath.close()
+
+        rightGuardrailPath.reset()
+        rightGuardrailPath.moveTo(topRight, horizonY)
+        rightGuardrailPath.lineTo(topRight + railTopW, horizonY)
+        rightGuardrailPath.lineTo(botRight + railBotW, hf)
+        rightGuardrailPath.lineTo(botRight, hf)
+        rightGuardrailPath.close()
+
+        leftGuardrailTopPath.reset()
+        leftGuardrailTopPath.moveTo(topLeft - railTopW, horizonY)
+        leftGuardrailTopPath.lineTo(topLeft - railTopW + railTopInset, horizonY)
+        leftGuardrailTopPath.lineTo(botLeft - railBotW + railBotInset, hf)
+        leftGuardrailTopPath.lineTo(botLeft - railBotW, hf)
+        leftGuardrailTopPath.close()
+
+        rightGuardrailTopPath.reset()
+        rightGuardrailTopPath.moveTo(topRight + railTopW - railTopInset, horizonY)
+        rightGuardrailTopPath.lineTo(topRight + railTopW, horizonY)
+        rightGuardrailTopPath.lineTo(botRight + railBotW, hf)
+        rightGuardrailTopPath.lineTo(botRight + railBotW - railBotInset, hf)
+        rightGuardrailTopPath.close()
+
+        // Bird geometry & gradient shader cached once
+        baseBirdY = hf * 0.80f
+        val birdT = ((baseBirdY - horizonY) / (hf - horizonY)).coerceIn(0f, 1f)
+        birdRoadW = horizonRoadW + (bottomRoadW - horizonRoadW) * birdT
+        birdRadius = (birdRoadW / 3f * 0.24f).coerceIn(18f * density, 28f * density)
+
+        birdBodyPaint.shader = RadialGradient(
+            -birdRadius * 0.25f,
+            -birdRadius * 0.30f,
+            birdRadius * 1.35f,
+            intArrayOf(birdBlueLight, birdBlueMid, birdBlueDark),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -418,89 +498,79 @@ private class RunnerTrackView(
         canvas.save()
         canvas.clipPath(clipPath)
 
-        // Grass shoulders
-        canvas.drawRect(0f, 0f, w, h, grassPaint)
-
-        // Road surface (3 lanes)
-        val roadLeft = w * 0.07f
-        val roadRight = w * 0.93f
-        val roadWidth = roadRight - roadLeft
-        val laneWidth = roadWidth / 3f
-
-        canvas.drawRect(roadLeft, 0f, roadRight, h, roadPaint)
-        canvas.drawLine(roadLeft, 0f, roadLeft, h, roadEdgePaint)
-        canvas.drawLine(roadRight, 0f, roadRight, h, roadEdgePaint)
-
-        // Scrolling lane dashes
-        val dashLength = 26f * density
-        val dashPeriod = 54f * density
-        for (divider in 1..2) {
-            val x = roadLeft + laneWidth * divider
-            var y = roadScroll - dashPeriod
-            while (y < h) {
-                canvas.drawLine(x, y, x, y + dashLength, dashPaint)
-                y += dashPeriod
-            }
+        // 1. Sky gradient + drifting overlapping-circle clouds
+        canvas.drawRect(0f, 0f, w, horizonY + 1f, skyPaint)
+        for (i in 0 until cloudCount) {
+            val cx = cloudNormX[i] * w
+            val cy = cloudNormY[i] * h
+            val r = 16f * density * cloudScale[i]
+            canvas.drawCircle(cx - r * 0.85f, cy + r * 0.15f, r * 0.72f, cloudPaint)
+            canvas.drawCircle(cx, cy - r * 0.10f, r, cloudPaint)
+            canvas.drawCircle(cx + r * 0.90f, cy + r * 0.12f, r * 0.78f, cloudPaint)
         }
 
-        // Approaching 3 word gates (far top -> near bottom)
-        val startY = h * 0.10f
-        val endY = h * 0.92f
-        val gateCenterY = startY + (endY - startY) * gateProgress
-        val perspectiveScale = 0.62f + 0.38f * gateProgress
-        val baseGateW = laneWidth * 0.84f * perspectiveScale
-        val baseGateH = 44f * density * perspectiveScale
-        val pillarW = 6f * density * perspectiveScale
-        val pillarH = 18f * density * perspectiveScale
+        // 2. Ground + trapezoid 3-lane road + blue guardrails
+        canvas.drawRect(0f, horizonY, w, h, groundPaint)
+        canvas.drawPath(roadPath, roadPaint)
 
-        for (lane in 0 until 3) {
-            val laneCenterX = roadLeft + laneWidth * (lane + 0.5f)
-            val left = laneCenterX - baseGateW / 2f
-            val top = gateCenterY - baseGateH / 2f
-            val right = laneCenterX + baseGateW / 2f
-            val bottom = gateCenterY + baseGateH / 2f
+        // Road inner edge lines
+        val topLeft = centerX - horizonRoadW / 2f
+        val topRight = centerX + horizonRoadW / 2f
+        val botLeft = centerX - bottomRoadW / 2f
+        val botRight = centerX + bottomRoadW / 2f
+        canvas.drawLine(topLeft, horizonY, botLeft, h, roadEdgePaint)
+        canvas.drawLine(topRight, horizonY, botRight, h, roadEdgePaint)
 
-            // Gate pillars
-            pillarRectF.set(left + 4f * density, bottom - 2f * density, left + 4f * density + pillarW, bottom + pillarH)
-            canvas.drawRoundRect(pillarRectF, 3f * density, 3f * density, gatePillarPaint)
-            pillarRectF.set(right - 4f * density - pillarW, bottom - 2f * density, right - 4f * density, bottom + pillarH)
-            canvas.drawRoundRect(pillarRectF, 3f * density, 3f * density, gatePillarPaint)
+        // Blue side guardrails + bright top highlight
+        canvas.drawPath(leftGuardrailPath, guardrailPaint)
+        canvas.drawPath(rightGuardrailPath, guardrailPaint)
+        canvas.drawPath(leftGuardrailTopPath, guardrailHighlightPaint)
+        canvas.drawPath(rightGuardrailTopPath, guardrailHighlightPaint)
 
-            // Gate sign board
-            rectF.set(left, top, right, bottom)
-            val gateRadius = 12f * density * perspectiveScale
-            canvas.drawRoundRect(rectF, gateRadius, gateRadius, gateBgPaint)
-            canvas.drawRoundRect(rectF, gateRadius, gateRadius, gateBorderPaint)
+        // 3. Perspective dashed lane dividers (thin & short far away -> thick & long near bottom)
+        var zRaw = zFar + dashSpacingZ - dashScrollZ
+        while (zRaw - dashLengthZ < zFar && zRaw > zNear || zRaw > zNear) {
+            val zStart = zRaw.coerceAtMost(zFar)
+            val zEnd = (zRaw - dashLengthZ).coerceAtLeast(zNear)
+            if (zStart > zEnd) {
+                val zMid = (zStart + zEnd) * 0.5f
+                val tStart = perspectiveT(zStart)
+                val tEnd = perspectiveT(zEnd)
+                val scaleMid = zNear / zMid.coerceIn(zNear, zFar)
 
-            // Gate word text scaled cleanly inside board
-            val label = gateLabels[lane]
-            val targetTextSize = (15f * density * perspectiveScale).coerceAtLeast(9f * density)
-            gateTextPaint.textSize = targetTextSize
-            val maxTextW = baseGateW * 0.86f
-            val measured = gateTextPaint.measureText(label)
-            if (measured > maxTextW && measured > 0f) {
-                gateTextPaint.textSize = targetTextSize * (maxTextW / measured)
+                val yStart = horizonY + (h - horizonY) * tStart
+                val yEnd = horizonY + (h - horizonY) * tEnd
+                val roadWStart = horizonRoadW + (bottomRoadW - horizonRoadW) * tStart
+                val roadWEnd = horizonRoadW + (bottomRoadW - horizonRoadW) * tEnd
+
+                dashPaint.strokeWidth = (6.5f * density * scaleMid).coerceAtLeast(1.2f * density)
+
+                // Divider 1 (-1/6 road width) and Divider 2 (+1/6 road width)
+                val x1Start = centerX - roadWStart / 6f
+                val x1End = centerX - roadWEnd / 6f
+                canvas.drawLine(x1Start, yStart, x1End, yEnd, dashPaint)
+
+                val x2Start = centerX + roadWStart / 6f
+                val x2End = centerX + roadWEnd / 6f
+                canvas.drawLine(x2Start, yStart, x2End, yEnd, dashPaint)
             }
-            val textY = gateCenterY - (gateTextPaint.descent() + gateTextPaint.ascent()) / 2f
-            canvas.drawText(label, laneCenterX, textY, gateTextPaint)
+            zRaw -= dashSpacingZ
         }
 
-        // Bird character (flying + bobbing + wing flapping + smooth lane tilt)
-        val birdX = roadLeft + laneWidth * (currentLanePos + 0.5f)
-        val baseBirdY = h * 0.78f
-        val bobAmplitude = 5f * density
-        val bobOffset = sin(flightTime * 7.5f) * bobAmplitude
+        // 4. Blue bird near bottom (smooth lane glide, tilt, bobbing, flapping wing, shadow)
+        val birdX = centerX + (currentLanePos - 1f) * (birdRoadW / 3f)
+        val bobAmp = 5.5f * density
+        val bobOffset = sin(flightTime * 7.5f) * bobAmp
         val birdY = baseBirdY + bobOffset
-        val unit = (laneWidth * 0.16f).coerceIn(14f * density, 22f * density)
 
-        // Ground shadow (shrinks subtly as bird bobs higher)
-        val shadowScale = 1f - (bobOffset / (bobAmplitude * 4f))
-        val shadowY = baseBirdY + unit * 1.45f
+        // Ground shadow on road
+        val shadowScale = 1f - (bobOffset / (bobAmp * 3.8f))
+        val shadowY = baseBirdY + birdRadius * 1.25f
         shadowRectF.set(
-            birdX - unit * 1.05f * shadowScale,
-            shadowY - unit * 0.30f * shadowScale,
-            birdX + unit * 1.05f * shadowScale,
-            shadowY + unit * 0.30f * shadowScale
+            birdX - birdRadius * 0.95f * shadowScale,
+            shadowY - birdRadius * 0.28f * shadowScale,
+            birdX + birdRadius * 0.95f * shadowScale,
+            shadowY + birdRadius * 0.28f * shadowScale
         )
         canvas.drawOval(shadowRectF, shadowPaint)
 
@@ -511,51 +581,51 @@ private class RunnerTrackView(
         canvas.translate(birdX, birdY)
         canvas.rotate(tiltDeg)
 
-        // Oval body
-        rectF.set(-unit * 1.05f, -unit * 0.65f, unit * 1.05f, unit * 0.90f)
-        canvas.drawOval(rectF, birdBodyPaint)
+        // Round blue body (gradient shader)
+        canvas.drawCircle(0f, 0f, birdRadius, birdBodyPaint)
 
-        // Belly highlight oval
-        rectF.set(-unit * 0.68f, -unit * 0.12f, unit * 0.68f, unit * 0.78f)
+        // Soft belly patch
+        rectF.set(-birdRadius * 0.62f, -birdRadius * 0.05f, birdRadius * 0.62f, birdRadius * 0.82f)
         canvas.drawOval(rectF, birdBellyPaint)
 
-        // Round head
-        val headX = unit * 0.42f
-        val headY = -unit * 0.72f
-        val headR = unit * 0.58f
-        canvas.drawCircle(headX, headY, headR, birdBodyPaint)
+        // Glossy highlight spot on top-left
+        rectF.set(-birdRadius * 0.56f, -birdRadius * 0.68f, -birdRadius * 0.14f, -birdRadius * 0.34f)
+        canvas.drawOval(rectF, birdShinePaint)
 
-        // Triangle beak
-        beakPath.reset()
-        beakPath.moveTo(headX + headR * 0.80f, headY - headR * 0.20f)
-        beakPath.lineTo(headX + headR * 1.55f, headY + headR * 0.05f)
-        beakPath.lineTo(headX + headR * 0.76f, headY + headR * 0.32f)
-        beakPath.close()
-        canvas.drawPath(beakPath, birdBeakPaint)
-
-        // Eye + sparkle
-        val eyeX = headX + headR * 0.30f
-        val eyeY = headY - headR * 0.15f
-        canvas.drawCircle(eyeX, eyeY, headR * 0.17f, birdEyePaint)
-        canvas.drawCircle(eyeX + headR * 0.05f, eyeY - headR * 0.06f, headR * 0.06f, birdEyeHighlightPaint)
-
-        // Flapping oval wing
-        val wingPivotX = -unit * 0.22f
-        val wingPivotY = -unit * 0.05f
+        // Flapping wing on left side
+        val wingPivotX = -birdRadius * 0.42f
+        val wingPivotY = birdRadius * 0.05f
         canvas.save()
         canvas.rotate(wingAngle, wingPivotX, wingPivotY)
         wingRectF.set(
-            wingPivotX - unit * 0.85f,
-            wingPivotY - unit * 0.34f,
-            wingPivotX + unit * 0.25f,
-            wingPivotY + unit * 0.34f
+            wingPivotX - birdRadius * 0.78f,
+            wingPivotY - birdRadius * 0.30f,
+            wingPivotX + birdRadius * 0.20f,
+            wingPivotY + birdRadius * 0.30f
         )
         canvas.drawOval(wingRectF, birdWingPaint)
         canvas.restore()
 
+        // Eyes
+        val eyeY = -birdRadius * 0.30f
+        val eyeOffsetX = birdRadius * 0.28f
+        val eyeR = birdRadius * 0.16f
+        canvas.drawCircle(-eyeOffsetX * 0.35f, eyeY, eyeR, birdEyePaint)
+        canvas.drawCircle(eyeOffsetX * 1.15f, eyeY, eyeR, birdEyePaint)
+        canvas.drawCircle(-eyeOffsetX * 0.35f + eyeR * 0.28f, eyeY - eyeR * 0.30f, eyeR * 0.35f, birdEyeHighlightPaint)
+        canvas.drawCircle(eyeOffsetX * 1.15f + eyeR * 0.28f, eyeY - eyeR * 0.30f, eyeR * 0.35f, birdEyeHighlightPaint)
+
+        // Yellow triangular beak
+        beakPath.reset()
+        beakPath.moveTo(birdRadius * 0.12f, -birdRadius * 0.12f)
+        beakPath.lineTo(birdRadius * 0.72f, birdRadius * 0.06f)
+        beakPath.lineTo(birdRadius * 0.12f, birdRadius * 0.26f)
+        beakPath.close()
+        canvas.drawPath(beakPath, birdBeakPaint)
+
         canvas.restore()
 
-        // Pause overlay
+        // 5. Pause overlay
         if (isPaused) {
             canvas.drawRect(0f, 0f, w, h, pauseOverlayPaint)
             canvas.drawText("PAUSED", w / 2f, h * 0.48f, pauseTextPaint)

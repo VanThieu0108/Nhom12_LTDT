@@ -74,14 +74,24 @@
     <color name="match_trail_idle">#32445E</color>
 
     <!-- Runner Minigame -->
+    <color name="runner_sky_top">#102038</color>
+    <color name="runner_sky_bottom">#1B3354</color>
+    <color name="runner_cloud">#33A8C8EB</color>
+    <color name="runner_ground_top">#122921</color>
+    <color name="runner_ground_bottom">#0D1F19</color>
     <color name="runner_grass">#122B22</color>
-    <color name="runner_road">#1B2638</color>
-    <color name="runner_road_edge">#4B6484</color>
-    <color name="runner_lane_dash">#4A6382</color>
-    <color name="runner_bird_body">#FFCA3A</color>
-    <color name="runner_bird_belly">#FFE599</color>
-    <color name="runner_bird_wing">#FF9624</color>
-    <color name="runner_bird_beak">#FF7847</color>
+    <color name="runner_road">#1D2A3F</color>
+    <color name="runner_road_edge">#5C789C</color>
+    <color name="runner_guardrail">#2563A8</color>
+    <color name="runner_guardrail_highlight">#5CA8F5</color>
+    <color name="runner_lane_dash">#637FA3</color>
+    <color name="runner_bird_body">#4BA6FF</color>
+    <color name="runner_bird_blue_light">#82C8FF</color>
+    <color name="runner_bird_blue_dark">#2478D9</color>
+    <color name="runner_bird_belly">#C7E6FF</color>
+    <color name="runner_bird_shine">#88FFFFFF</color>
+    <color name="runner_bird_wing">#2566B8</color>
+    <color name="runner_bird_beak">#FFCA3A</color>
     <color name="runner_bird_eye">#162B40</color>
     <color name="runner_bird_shadow">#66000000</color>
     <color name="runner_gate_bg">#24344D</color>
