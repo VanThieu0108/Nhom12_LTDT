@@ -86,11 +86,13 @@ test('seedVocabularyIfEmpty inserts full dataset in chunks when app_seeds marker
   assert.ok(queries.some((q) => q.sql.includes('INSERT INTO app_seeds')));
 });
 
-test('egg types and pets seeds are valid', () => {
+test('egg types and pets seeds are valid and cover all 4 rarities', () => {
   assert.equal(EGG_TYPES_SEED.length, 3);
   for (const egg of EGG_TYPES_SEED) {
     const sum = Object.values(egg.dropRates).reduce((a, b) => a + b, 0);
     assert.equal(sum, 100, `Expected dropRates sum to be 100 for ${egg.type}`);
   }
-  assert.ok(PETS_SEED.length >= 7);
+  assert.ok(PETS_SEED.length >= 8);
+  const rarities = new Set(PETS_SEED.map((pet) => pet.rarity));
+  assert.deepEqual([...rarities].sort(), ['common', 'epic', 'legendary', 'rare']);
 });

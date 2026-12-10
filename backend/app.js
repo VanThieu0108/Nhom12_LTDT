@@ -33,7 +33,7 @@ export function createApp() {
     credentials: false
   }));
 
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '2mb' }));
 
   const adminDir = fileURLToPath(new URL('./admin/', import.meta.url));
   const adminIndex = fileURLToPath(new URL('./admin/index.html', import.meta.url));

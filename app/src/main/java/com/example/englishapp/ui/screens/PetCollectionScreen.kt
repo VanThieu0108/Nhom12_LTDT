@@ -2,39 +2,99 @@ package com.example.englishapp.ui.screens
 
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.englishapp.R
-import com.example.englishapp.model.ShopEgg
+import com.example.englishapp.data.PetImageLoader
+import com.example.englishapp.model.ActiveIncubator
+import com.example.englishapp.model.Pet
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
+private const val DARK_INK = 0xFF111827.toInt()
+private const val DARK_BODY = 0xFF374151.toInt()
+private const val CARD_WHITE = 0xFFFFFFFF.toInt()
+private const val CARD_BORDER_LIGHT = 0xFFCBD5E1.toInt()
+private const val TRACK_LIGHT = 0xFFE2E8F0.toInt()
+
+private data class RaritySectionTheme(
+    val key: String,
+    val title: String,
+    val icon: String,
+    val cardBgColor: Int,
+    val cardBorderColor: Int,
+    val accentColor: Int
+)
+
+private val RARITY_SECTIONS = listOf(
+    RaritySectionTheme(
+        key = "common",
+        title = "Phổ thông (Common)",
+        icon = "🌿",
+        cardBgColor = 0xFFE5E7EB.toInt(),
+        cardBorderColor = 0xFF9CA3AF.toInt(),
+        accentColor = 0xFF374151.toInt()
+    ),
+    RaritySectionTheme(
+        key = "rare",
+        title = "Hiếm (Rare)",
+        icon = "💎",
+        cardBgColor = 0xFFDBEAFE.toInt(),
+        cardBorderColor = 0xFF60A5FA.toInt(),
+        accentColor = 0xFF1D4ED8.toInt()
+    ),
+    RaritySectionTheme(
+        key = "epic",
+        title = "Sử thi (Epic)",
+        icon = "🔮",
+        cardBgColor = 0xFFEDE9FE.toInt(),
+        cardBorderColor = 0xFFA78BFA.toInt(),
+        accentColor = 0xFF6D28D9.toInt()
+    ),
+    RaritySectionTheme(
+        key = "legendary",
+        title = "Huyền thoại (Legendary)",
+        icon = "👑",
+        cardBgColor = 0xFFFEE2E2.toInt(),
+        cardBorderColor = 0xFFF87171.toInt(),
+        accentColor = 0xFFB91C1C.toInt()
+    )
+)
+
+private fun rarityThemeFor(rarity: String): RaritySectionTheme =
+    RARITY_SECTIONS.firstOrNull { it.key.equals(rarity, ignoreCase = true) } ?: RARITY_SECTIONS.first()
+
 private data class EggVisualStyle(
-    val primaryColorRes: Int,
+    val buttonColor: Int,
     val gradientColors: IntArray
 )
 
 private fun eggStyleFor(eggType: String): EggVisualStyle = when (eggType.lowercase()) {
     "rare" -> EggVisualStyle(
-        primaryColorRes = R.color.brand_gold_end,
+        buttonColor = 0xFFD97706.toInt(),
         gradientColors = intArrayOf(0xFFFFE082.toInt(), 0xFFF5A623.toInt())
     )
     "epic" -> EggVisualStyle(
-        primaryColorRes = R.color.zone_purple,
-        gradientColors = intArrayOf(0xFFC39BD3.toInt(), 0xFF8B6CF6.toInt())
+        buttonColor = 0xFF6D28D9.toInt(),
+        gradientColors = intArrayOf(0xFFC39BD3.toInt(), 0xFF7C3AED.toInt())
     )
     else -> EggVisualStyle(
-        primaryColorRes = R.color.zone_green,
-        gradientColors = intArrayOf(0xFF7BE495.toInt(), 0xFF2EC27E.toInt())
+        buttonColor = 0xFF15803D.toInt(),
+        gradientColors = intArrayOf(0xFF7BE495.toInt(), 0xFF16A34A.toInt())
     )
 }
 
@@ -56,41 +116,74 @@ private fun formatCountdown(seconds: Int): String {
     return if (h > 0) String.format("%02d:%02d:%02d", h, m, sec) else String.format("%02d:%02d", m, sec)
 }
 
-private fun rarityStyle(rarity: String): Pair<Int, Int> = when (rarity.lowercase()) {
-    "rare" -> R.color.brand_gold_end to R.color.status_warning_bg
-    "epic" -> R.color.zone_purple to R.color.zone_purple_soft
-    "legendary" -> R.color.zone_orange to R.color.zone_orange_soft
-    else -> R.color.zone_green to R.color.zone_green_soft
+private fun solidActionButton(
+    context: Context,
+    title: String,
+    bgColor: Int,
+    textColor: Int = Color.WHITE,
+    textSizeSp: Float = 12f,
+    onClick: () -> Unit
+): TextView = UiKit.text(context, title, textSizeSp.toInt(), textColor, true, Gravity.CENTER).apply {
+    textSize = textSizeSp
+    val shape = GradientDrawable().apply {
+        setColor(bgColor)
+        cornerRadius = UiKit.dp(context, 12).toFloat()
+    }
+    background = RippleDrawable(ColorStateList.valueOf(0x33000000), shape, null)
+    elevation = UiKit.dp(context, 2).toFloat()
+    setPadding(UiKit.dp(context, 12), UiKit.dp(context, 9), UiKit.dp(context, 12), UiKit.dp(context, 9))
+    isClickable = true
+    isFocusable = true
+    setOnClickListener { onClick() }
 }
+
+private fun solidBadge(
+    context: Context,
+    title: String,
+    bgColor: Int,
+    textColor: Int,
+    borderColor: Int = Color.TRANSPARENT,
+    textSizeSp: Float = 11f
+): TextView = UiKit.text(context, title, textSizeSp.toInt(), textColor, true, Gravity.CENTER).apply {
+    textSize = textSizeSp
+    background = GradientDrawable().apply {
+        setColor(bgColor)
+        cornerRadius = UiKit.dp(context, 999).toFloat()
+        if (borderColor != Color.TRANSPARENT) {
+            setStroke(UiKit.dp(context, 1), borderColor)
+        }
+    }
+    setPadding(UiKit.dp(context, 10), UiKit.dp(context, 4), UiKit.dp(context, 10), UiKit.dp(context, 4))
+}
+
+private fun lightCard(context: Context, paddingDp: Int = 12): LinearLayout =
+    UiKit.column(context, 8).apply {
+        setPadding(UiKit.dp(context, paddingDp), UiKit.dp(context, paddingDp), UiKit.dp(context, paddingDp), UiKit.dp(context, paddingDp))
+        UiKit.outlinedBackground(this, CARD_WHITE, CARD_BORDER_LIGHT, 18, 1)
+        elevation = UiKit.dp(context, 2).toFloat()
+    }
 
 private fun createGraphicEggView(
     context: Context,
     gradientColors: IntArray,
-    widthDp: Int = 46,
-    heightDp: Int = 58,
-    isGrayscale: Boolean = false
+    widthDp: Int = 42,
+    heightDp: Int = 52
 ): View {
     val eggShape = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        if (isGrayscale) intArrayOf(0xFFD3DCE6.toInt(), 0xFF9FB1C3.toInt()) else gradientColors
+        gradientColors
     ).apply {
         shape = GradientDrawable.OVAL
-        if (isGrayscale) {
-            setStroke(UiKit.dp(context, 2), 0xFFB9C8D6.toInt(), UiKit.dp(context, 4).toFloat(), UiKit.dp(context, 3).toFloat())
-        } else {
-            setStroke(UiKit.dp(context, 2), Color.WHITE)
-        }
+        setStroke(UiKit.dp(context, 2), Color.WHITE)
     }
 
-    val container = FrameLayout(context).apply {
+    return FrameLayout(context).apply {
         layoutParams = FrameLayout.LayoutParams(UiKit.dp(context, widthDp), UiKit.dp(context, heightDp)).apply {
             gravity = Gravity.CENTER
         }
         background = eggShape
-        elevation = if (isGrayscale) 0f else UiKit.dp(context, 3).toFloat()
-    }
+        elevation = UiKit.dp(context, 3).toFloat()
 
-    if (!isGrayscale) {
         val shineDot = View(context).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -103,10 +196,8 @@ private fun createGraphicEggView(
                 setMargins(UiKit.dp(context, (widthDp * 0.2f).toInt()), UiKit.dp(context, (heightDp * 0.15f).toInt()), 0, 0)
             }
         }
-        container.addView(shineDot)
+        addView(shineDot)
     }
-
-    return container
 }
 
 private fun createBubbleInfoButton(context: Context, onClick: () -> Unit): View =
@@ -118,11 +209,11 @@ private fun createBubbleInfoButton(context: Context, onClick: () -> Unit): View 
         gravity = Gravity.CENTER
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(UiKit.color(context, R.color.zone_blue))
+            setColor(0xFF1D4ED8.toInt())
             setStroke(UiKit.dp(context, 1), Color.WHITE)
         }
         elevation = UiKit.dp(context, 4).toFloat()
-        val size = UiKit.dp(context, 18)
+        val size = UiKit.dp(context, 20)
         layoutParams = FrameLayout.LayoutParams(size, size).apply {
             gravity = Gravity.TOP or Gravity.END
         }
@@ -131,28 +222,60 @@ private fun createBubbleInfoButton(context: Context, onClick: () -> Unit): View 
         setOnClickListener { onClick() }
     }
 
-private fun createEggCountBadge(context: Context, count: Int): TextView =
-    TextView(context).apply {
-        text = if (count > 9) "9+" else count.toString()
-        textSize = 10f
-        setTextColor(Color.WHITE)
-        typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-        gravity = Gravity.CENTER
-        val badgeColor = if (count > 0) UiKit.color(context, R.color.zone_orange_end) else UiKit.color(context, R.color.locked_text)
+private fun createPortraitPetImageFrame(
+    context: Context,
+    pet: Pet,
+    heightDp: Int,
+    borderColor: Int,
+    grayscale: Boolean,
+    widthDp: Int? = null
+): FrameLayout {
+    val widthPx = if (widthDp != null) UiKit.dp(context, widthDp) else LinearLayout.LayoutParams.MATCH_PARENT
+    val heightPx = UiKit.dp(context, heightDp)
+    return FrameLayout(context).apply {
+        layoutParams = LinearLayout.LayoutParams(widthPx, heightPx)
         background = GradientDrawable().apply {
-            cornerRadius = UiKit.dp(context, 10).toFloat()
-            setColor(badgeColor)
-            setStroke(UiKit.dp(context, 1), Color.WHITE)
+            cornerRadius = UiKit.dp(context, 14).toFloat()
+            setColor(if (grayscale) 0xFFD1D5DB.toInt() else CARD_WHITE)
+            setStroke(UiKit.dp(context, 1), borderColor)
         }
-        elevation = UiKit.dp(context, 3).toFloat()
-        setPadding(UiKit.dp(context, 5), UiKit.dp(context, 1), UiKit.dp(context, 5), UiKit.dp(context, 1))
-        layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            UiKit.dp(context, 18)
+        clipToOutline = true
+
+        val imageView = ImageView(context).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            if (grayscale) {
+                val matrix = ColorMatrix().apply { setSaturation(0f) }
+                colorFilter = ColorMatrixColorFilter(matrix)
+                alpha = 0.45f
+            } else {
+                clearColorFilter()
+                alpha = 1f
+            }
+        }
+
+        val emojiView = UiKit.text(
+            context,
+            pet.emoji.ifBlank { "🐾" },
+            (heightDp * 0.34f).toInt().coerceIn(32, 64),
+            if (grayscale) 0xFF4B5563.toInt() else DARK_INK,
+            gravity = Gravity.CENTER
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            alpha = if (grayscale) 0.4f else 1f
         }
+
+        addView(imageView)
+        addView(emojiView)
+        PetImageLoader.bind(pet.imageData, imageView, emojiView)
     }
+}
 
 private fun showHarmonyDialog(
     context: Context,
@@ -162,16 +285,19 @@ private fun showHarmonyDialog(
 ) {
     val cardContent = UiKit.column(context, 8).apply {
         setPadding(UiKit.dp(context, 18), UiKit.dp(context, 18), UiKit.dp(context, 18), UiKit.dp(context, 16))
-        UiKit.outlinedBackground(this, UiKit.surfaceCard(context), UiKit.cardBorder(context), 22)
+        UiKit.outlinedBackground(this, CARD_WHITE, CARD_BORDER_LIGHT, 22, 1)
         elevation = UiKit.dp(context, 8).toFloat()
 
         addView(UiKit.row(context, 8).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(UiKit.text(context, titleEmoji, 24))
-            addView(UiKit.text(context, titleText, 17, UiKit.textPrimary(context), true))
+            addView(UiKit.text(context, titleText, 17, DARK_INK, true))
         })
 
-        addView(UiKit.divider(context))
+        addView(View(context).apply {
+            setBackgroundColor(0xFFE2E8F0.toInt())
+            layoutParams = LinearLayout.LayoutParams(-1, UiKit.dp(context, 1))
+        })
         buildContent()
     }
 
@@ -185,17 +311,10 @@ private fun showHarmonyDialog(
 
     cardContent.addView(UiKit.spacer(context, 8))
     cardContent.addView(
-        UiKit.gradientButton(
-            context,
-            "Đã hiểu ✨",
-            UiKit.color(context, R.color.zone_blue),
-            UiKit.color(context, R.color.zone_blue_end),
-            Color.WHITE
-        ) {
+        solidActionButton(context, "Đã hiểu ✨", 0xFF2563EB.toInt(), Color.WHITE, 13f) {
             dialog.dismiss()
         }.apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(context, 44))
-            textSize = 13f
         }
     )
 
@@ -203,27 +322,71 @@ private fun showHarmonyDialog(
     dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 }
 
+private data class IncubatorRowRefs(
+    val incubator: ActiveIncubator,
+    val countdownLabel: TextView,
+    val progressBar: LinearLayout,
+    val hatchButton: TextView
+)
+
+private fun updateUiKitProgressBar(bar: LinearLayout, fraction: Float) {
+    val clamped = fraction.coerceIn(0.02f, 1f)
+    val fillView = bar.getChildAt(0) ?: return
+    (fillView.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+        lp.weight = clamped
+        fillView.layoutParams = lp
+    }
+    val emptyView = bar.getChildAt(1)
+    if (emptyView != null) {
+        (emptyView.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = if (clamped >= 1f) 0f else (1f - clamped).coerceAtLeast(0.001f)
+            emptyView.layoutParams = lp
+        }
+    }
+}
+
 fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
-    viewModel.ensurePetStateLoaded()
+    viewModel.refreshPetStateOnOpen()
 
     val padH = UiKit.dimen(context, R.dimen.space_lg)
     val mainPage = UiKit.column(context, 0).apply {
         setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dp(context, 32))
     }
 
-    var countdownLabel: TextView? = null
-    var hatchBtn: TextView? = null
+    val rowRefs = mutableListOf<IncubatorRowRefs>()
     val timerHandler = Handler(Looper.getMainLooper())
     val timerRunnable = object : Runnable {
         override fun run() {
-            val inc = viewModel.activeIncubator
-            if (inc != null && countdownLabel != null) {
-                val rem = inc.currentRemainingSeconds(SystemClock.elapsedRealtime())
-                countdownLabel?.text = if (rem > 0) "⏱ Còn lại: ${formatCountdown(rem)}" else "✨ Trứng đã sẵn sàng nở!"
-                hatchBtn?.text = if (rem > 0) "Ấp Nở (${formatCountdown(rem)})" else "Ấp Nở Ngay ✨"
+            if (rowRefs.isEmpty()) return
+            val nowMs = SystemClock.elapsedRealtime()
+            var anyCounting = false
+            rowRefs.forEach { ref ->
+                val rem = ref.incubator.currentRemainingSeconds(nowMs)
+                updateUiKitProgressBar(ref.progressBar, ref.incubator.progressFraction(nowMs))
                 if (rem > 0) {
-                    timerHandler.postDelayed(this, 1_000L)
+                    anyCounting = true
+                    ref.countdownLabel.text = "⏱ Còn lại: ${formatCountdown(rem)}"
+                    ref.hatchButton.text = "⚡ Ấp nhanh (${formatCountdown(rem)})"
+                } else {
+                    ref.countdownLabel.text = "✨ Trứng đã sẵn sàng nở!"
+                    ref.countdownLabel.setTextColor(0xFF166534.toInt())
+                    ref.countdownLabel.background = GradientDrawable().apply {
+                        setColor(0xFFDCFCE7.toInt())
+                        cornerRadius = UiKit.dp(context, 999).toFloat()
+                    }
+                    ref.hatchButton.text = "🐣 Nở trứng ngay ✨"
+                    ref.hatchButton.background = RippleDrawable(
+                        ColorStateList.valueOf(0x33000000),
+                        GradientDrawable().apply {
+                            setColor(0xFF15803D.toInt())
+                            cornerRadius = UiKit.dp(context, 12).toFloat()
+                        },
+                        null
+                    )
                 }
+            }
+            if (anyCounting) {
+                timerHandler.postDelayed(this, 1_000L)
             }
         }
     }
@@ -231,7 +394,7 @@ fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (S
     mainPage.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) {
             timerHandler.removeCallbacks(timerRunnable)
-            if (viewModel.activeIncubator != null) {
+            if (rowRefs.isNotEmpty()) {
                 timerHandler.postDelayed(timerRunnable, 1_000L)
             }
         }
@@ -241,39 +404,46 @@ fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (S
         }
     })
 
+    // Header + Sync button + Coins badge
     val header = UiKit.row(context, 8).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(
             UiKit.column(context, 2).apply {
-                addView(UiKit.text(context, "🐣 Thế Giới Thú Cưng", 22, UiKit.textPrimary(context), true))
-                addView(UiKit.text(context, "Ấp trứng thần thoại & sưu tầm linh thú", 12, UiKit.textSecondary(context)))
+                addView(UiKit.text(context, "🐣 Thế Giới Linh Thú", 22, UiKit.textPrimary(context), true))
+                addView(UiKit.text(context, "Mua trứng, ấp nở & sưu tầm linh thú", 12, UiKit.textSecondary(context)))
             },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
         addView(
-            UiKit.pill(
+            solidActionButton(context, "↻", 0xFF1D4ED8.toInt(), Color.WHITE, 14f) {
+                viewModel.loadPetState()
+            }.apply {
+                setPadding(UiKit.dp(context, 11), UiKit.dp(context, 6), UiKit.dp(context, 11), UiKit.dp(context, 6))
+            }
+        )
+        addView(
+            solidBadge(
                 context,
                 "🪙 ${viewModel.user.coins}",
-                UiKit.color(context, R.color.brand_gold_soft),
-                UiKit.color(context, R.color.status_warning_text)
-            ).apply { textSize = 14f }
+                0xFFFEF3C7.toInt(),
+                0xFF78350F.toInt(),
+                0xFFF59E0B.toInt(),
+                14f
+            )
         )
     }
     mainPage.addView(header)
 
     if (viewModel.isPetLoading || !viewModel.petErrorMessage.isNullOrBlank()) {
         mainPage.addView(UiKit.spacer(context, 8))
-        mainPage.addView(UiKit.card(context, padding = 10).apply {
+        mainPage.addView(lightCard(context, 10).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val msg = if (viewModel.isPetLoading) "Đang đồng bộ kho trứng & thú cưng..." else viewModel.petErrorMessage.orEmpty()
-            addView(UiKit.text(context, msg, 12, UiKit.textSecondary(context)), LinearLayout.LayoutParams(0, -2, 1f))
+            val msg = if (viewModel.isPetLoading) "Đang tải dữ liệu & hình ảnh mới nhất..." else viewModel.petErrorMessage.orEmpty()
+            addView(UiKit.text(context, msg, 12, DARK_BODY, true), LinearLayout.LayoutParams(0, -2, 1f))
             if (!viewModel.isPetLoading) {
-                addView(UiKit.button(context, "↻ Thử lại", UiKit.color(context, R.color.zone_blue_soft), UiKit.color(context, R.color.zone_blue_text)) {
+                addView(solidActionButton(context, "↻ Thử lại", 0xFF2563EB.toInt(), Color.WHITE, 11f) {
                     viewModel.loadPetState()
-                }.apply {
-                    textSize = 11f
-                    setPadding(UiKit.dp(context, 10), UiKit.dp(context, 5), UiKit.dp(context, 10), UiKit.dp(context, 5))
                 })
             }
         })
@@ -281,7 +451,9 @@ fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (S
 
     mainPage.addView(UiKit.spacer(context, 14))
 
-    val shopEggs: List<ShopEgg> = viewModel.shopEggs
+    // =====================================================
+    // KHU VỰC 1: CỬA HÀNG TRỨNG (SHOP)
+    // =====================================================
     val shopSection = UiKit.column(context, 8).apply {
         addView(UiKit.row(context, 6).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -290,90 +462,88 @@ fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (S
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             )
             addView(
-                UiKit.pill(
+                solidBadge(
                     context,
-                    "Độ hiếm tăng dần ✨",
-                    UiKit.color(context, R.color.zone_blue_soft),
-                    UiKit.color(context, R.color.zone_blue_text)
-                ).apply { textSize = 10f }
+                    "Mua & đưa vào ấp",
+                    0xFFDBEAFE.toInt(),
+                    0xFF1E40AF.toInt(),
+                    0xFF93C5FD.toInt(),
+                    10.5f
+                )
             )
         })
 
         val shopCardsRow = UiKit.row(context, 8)
-        shopEggs.forEach { egg ->
+        viewModel.shopEggs.forEach { egg ->
             val style = eggStyleFor(egg.eggType)
-            val eggPrimary = UiKit.color(context, style.primaryColorRes)
-            val card = UiKit.card(context, padding = 8).apply {
+            val card = lightCard(context, 8).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(UiKit.dp(context, 6), UiKit.dp(context, 10), UiKit.dp(context, 6), UiKit.dp(context, 8))
+                setPadding(UiKit.dp(context, 6), UiKit.dp(context, 10), UiKit.dp(context, 6), UiKit.dp(context, 10))
 
                 val eggFrame = FrameLayout(context).apply {
                     layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 54), UiKit.dp(context, 64))
                     addView(createGraphicEggView(context, style.gradientColors, widthDp = 42, heightDp = 52))
                     addView(createBubbleInfoButton(context) {
                         showHarmonyDialog(context, "🥚", egg.name) {
-                            addView(UiKit.text(context, egg.description, 13, UiKit.textSecondary(context)))
+                            addView(UiKit.text(context, egg.description, 13, DARK_BODY))
                             addView(UiKit.spacer(context, 6))
-                            addView(UiKit.text(context, "📊 Tỷ lệ nở ra thú cưng:", 13, UiKit.textPrimary(context), true))
+                            addView(UiKit.text(context, "📊 Tỷ lệ nở ra linh thú:", 13, DARK_INK, true))
                             addView(UiKit.spacer(context, 4))
 
                             listOf("common", "rare", "epic", "legendary").forEach { rarityKey ->
                                 val pct = egg.dropRates[rarityKey] ?: return@forEach
-                                val label = rarityKey.replaceFirstChar { it.uppercaseChar() }
-                                val rColor = when (rarityKey) {
-                                    "common" -> UiKit.color(context, R.color.zone_green)
-                                    "rare" -> UiKit.color(context, R.color.brand_gold_end)
-                                    "epic" -> UiKit.color(context, R.color.zone_purple)
-                                    else -> UiKit.color(context, R.color.zone_orange)
-                                }
+                                val theme = rarityThemeFor(rarityKey)
                                 addView(UiKit.row(context, 6).apply {
                                     gravity = Gravity.CENTER_VERTICAL
-                                    addView(UiKit.pill(context, label, rColor, Color.WHITE).apply {
-                                        layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 84), LinearLayout.LayoutParams.WRAP_CONTENT)
-                                    })
-                                    addView(UiKit.text(context, "$pct%", 13, UiKit.textPrimary(context), true))
+                                    addView(
+                                        solidBadge(context, theme.title.substringBefore(" "), theme.accentColor, Color.WHITE, textSizeSp = 11f).apply {
+                                            layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 96), LinearLayout.LayoutParams.WRAP_CONTENT)
+                                        }
+                                    )
+                                    addView(UiKit.text(context, "$pct%", 13, DARK_INK, true))
                                 })
                                 addView(UiKit.spacer(context, 3))
                             }
 
                             addView(UiKit.spacer(context, 4))
-                            addView(UiKit.text(context, "⏱ Thời gian ấp nở: ${formatDurationLabel(egg.hatchDurationSeconds)}", 12, UiKit.textSecondary(context)))
+                            addView(UiKit.text(context, "⏱ Thời gian ấp: ${formatDurationLabel(egg.hatchDurationSeconds)}", 12, DARK_BODY, true))
                         }
                     })
                 }
                 addView(eggFrame)
-                addView(UiKit.text(context, egg.name, 12, UiKit.textPrimary(context), true, Gravity.CENTER))
-                addView(UiKit.text(context, "🪙 ${egg.price}", 12, UiKit.textSecondary(context), true, Gravity.CENTER))
+                addView(UiKit.text(context, egg.name, 12, DARK_INK, true, Gravity.CENTER))
+                addView(UiKit.text(context, "🪙 ${egg.price}", 12, DARK_BODY, true, Gravity.CENTER))
 
-                addView(UiKit.button(context, "Mua", eggPrimary, Color.WHITE) {
-                    if (viewModel.user.coins < egg.price) {
-                        showHarmonyDialog(context, "😅", "Chưa Đủ Xu!") {
-                            addView(UiKit.text(context, "Bạn cần ${egg.price} 🪙 nhưng hiện tại chỉ có ${viewModel.user.coins} 🪙.", 13, UiKit.textPrimary(context)))
-                            addView(UiKit.text(context, "Hãy luyện tập từ vựng hoặc chơi minigame để nhận thêm xu nhé!", 12, UiKit.textSecondary(context)))
-                        }
-                    } else {
-                        viewModel.buyEgg(egg.eggType) { res ->
-                            res.onSuccess {
-                                showHarmonyDialog(context, "🎉", "Mua Thành Công!") {
-                                    addView(UiKit.text(context, "Đã thêm 1 ${egg.name} vào kho đồ của bạn!", 13, UiKit.textPrimary(context)))
-                                    addView(UiKit.text(context, "Số dư còn lại: ${it.coins} 🪙", 12, UiKit.textSecondary(context)))
-                                }
-                            }.onFailure { err ->
-                                showHarmonyDialog(context, "⚠️", "Không Thể Mua Trứng") {
-                                    addView(UiKit.text(context, err.message ?: "Đã có lỗi xảy ra.", 13, UiKit.textPrimary(context)))
+                addView(
+                    solidActionButton(context, "Mua & Ấp", style.buttonColor, Color.WHITE, 11.5f) {
+                        if (viewModel.user.coins < egg.price) {
+                            showHarmonyDialog(context, "😅", "Chưa Đủ Xu!") {
+                                addView(UiKit.text(context, "Bạn cần ${egg.price} 🪙 nhưng hiện tại chỉ có ${viewModel.user.coins} 🪙.", 13, DARK_INK, true))
+                                addView(UiKit.text(context, "Hãy luyện tập từ vựng hoặc chơi minigame để kiếm thêm xu nhé!", 12, DARK_BODY))
+                            }
+                        } else {
+                            viewModel.buyEggIntoIncubator(egg.eggType) { res ->
+                                res.onSuccess { bought ->
+                                    showHarmonyDialog(context, "🥚", "Đã Chuyển Vào Khu Ấp Trứng!") {
+                                        addView(UiKit.text(context, "Đã mua 1 ${egg.name} và bắt đầu ấp ngay bên dưới!", 13, DARK_INK, true))
+                                        addView(UiKit.text(context, "Số dư còn lại: ${bought.coins} 🪙", 12, DARK_BODY, true))
+                                    }
+                                }.onFailure { err ->
+                                    showHarmonyDialog(context, "⚠️", "Không Thể Mua Trứng") {
+                                        addView(UiKit.text(context, err.message ?: "Đã có lỗi xảy ra.", 13, DARK_INK))
+                                    }
                                 }
                             }
                         }
+                    }.apply {
+                        isEnabled = !viewModel.petActionInProgress
+                        setPadding(0, UiKit.dp(context, 8), 0, UiKit.dp(context, 8))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        )
                     }
-                }.apply {
-                    isEnabled = !viewModel.petActionInProgress
-                    textSize = 11f
-                    setPadding(0, UiKit.dp(context, 6), 0, UiKit.dp(context, 6))
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    )
-                })
+                )
             }
             shopCardsRow.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -385,227 +555,135 @@ fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (S
     mainPage.addView(UiKit.divider(context))
     mainPage.addView(UiKit.spacer(context, 14))
 
-    val inventorySection = UiKit.column(context, 8).apply {
-        val totalOwnedEggs = viewModel.eggInventory.values.sum()
-
-        addView(UiKit.row(context, 6).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(
-                UiKit.text(context, "🎒 Kho Đồ Trứng", 17, UiKit.textPrimary(context), true),
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            )
-            addView(
-                UiKit.pill(
-                    context,
-                    "Tổng: $totalOwnedEggs quả",
-                    UiKit.color(context, R.color.status_warning_bg),
-                    UiKit.color(context, R.color.status_warning_text)
-                ).apply { textSize = 10f }
-            )
-        })
-
-        val invCardsRow = UiKit.row(context, 8)
-        shopEggs.forEach { egg ->
-            val style = eggStyleFor(egg.eggType)
-            val count = viewModel.eggInventory[egg.eggType] ?: 0
-            val cardBg = if (count > 0) UiKit.surfaceCard(context) else UiKit.surfaceElevated(context)
-
-            val invCard = UiKit.card(context, cardBg, 8).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(UiKit.dp(context, 6), UiKit.dp(context, 10), UiKit.dp(context, 6), UiKit.dp(context, 8))
-
-                val eggFrame = FrameLayout(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 54), UiKit.dp(context, 64))
-                    addView(
-                        createGraphicEggView(
-                            context,
-                            style.gradientColors,
-                            widthDp = 42,
-                            heightDp = 52,
-                            isGrayscale = (count == 0)
-                        )
-                    )
-                    addView(createEggCountBadge(context, count))
-                }
-                addView(eggFrame)
-                addView(
-                    UiKit.text(
-                        context,
-                        egg.name,
-                        12,
-                        if (count > 0) UiKit.textPrimary(context) else UiKit.textMuted(context),
-                        true,
-                        Gravity.CENTER
-                    )
-                )
-
-                if (count > 0) {
-                    addView(
-                        UiKit.button(
-                            context,
-                            "Đem Ấp",
-                            UiKit.color(context, R.color.zone_blue),
-                            Color.WHITE
-                        ) {
-                            if (viewModel.activeIncubator != null) {
-                                showHarmonyDialog(context, "⚠️", "Lồng Đang Bận!") {
-                                    addView(UiKit.text(context, "Hiện tại chỗ ấp đang có 1 quả trứng đang ấp dở.", 13, UiKit.textPrimary(context)))
-                                    addView(UiKit.text(context, "Hãy chờ nở quả trứng hiện tại trước khi ấp quả mới nhé!", 12, UiKit.textSecondary(context)))
-                                }
-                            } else {
-                                viewModel.startIncubator(egg.eggType) { res ->
-                                    res.onSuccess {
-                                        showHarmonyDialog(context, "🥚", "Đã Đặt Vào Chỗ Ấp!") {
-                                            addView(UiKit.text(context, "Đã đưa 1 ${egg.name} vào lồng ấp.", 13, UiKit.textPrimary(context)))
-                                        }
-                                    }.onFailure { err ->
-                                        showHarmonyDialog(context, "⚠️", "Không Thể Bắt Đầu Ấp") {
-                                            addView(UiKit.text(context, err.message ?: "Đã có lỗi xảy ra.", 13, UiKit.textPrimary(context)))
-                                        }
-                                    }
-                                }
-                            }
-                        }.apply {
-                            isEnabled = !viewModel.petActionInProgress
-                            textSize = 10f
-                            setPadding(0, UiKit.dp(context, 6), 0, UiKit.dp(context, 6))
-                            layoutParams = LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.MATCH_PARENT,
-                                LinearLayout.LayoutParams.WRAP_CONTENT
-                            )
-                        }
-                    )
-                } else {
-                    addView(UiKit.text(context, "Đã hết", 11, UiKit.textMuted(context), false, Gravity.CENTER).apply {
-                        setPadding(0, UiKit.dp(context, 4), 0, UiKit.dp(context, 4))
-                    })
-                }
-            }
-            invCardsRow.addView(invCard, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        addView(invCardsRow)
-    }
-    mainPage.addView(inventorySection)
-
-    mainPage.addView(UiKit.spacer(context, 14))
-    mainPage.addView(UiKit.divider(context))
-    mainPage.addView(UiKit.spacer(context, 14))
-
+    // =====================================================
+    // KHU VỰC 2: KHU ẤP TRỨNG (INCUBATOR)
+    // =====================================================
     val incubatorSection = UiKit.column(context, 8).apply {
         addView(UiKit.row(context, 6).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(UiKit.text(context, "🥚 Chỗ Ấp Trứng", 17, UiKit.textPrimary(context), true))
-
-            addView(TextView(context).apply {
-                text = "!"
-                textSize = 11f
-                setTextColor(Color.WHITE)
-                typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(UiKit.color(context, R.color.zone_blue))
-                }
-                val sz = UiKit.dp(context, 20)
-                layoutParams = LinearLayout.LayoutParams(sz, sz)
-                isClickable = true
-                setOnClickListener {
-                    showHarmonyDialog(context, "⏱", "Thời Gian Ấp Trứng") {
-                        addView(UiKit.text(context, "Thời gian cần thiết để mỗi loại trứng nở:", 13, UiKit.textSecondary(context)))
-                        addView(UiKit.spacer(context, 6))
-
-                        shopEggs.forEach { egg ->
-                            val tColor = UiKit.color(context, eggStyleFor(egg.eggType).primaryColorRes)
-                            addView(UiKit.row(context, 6).apply {
-                                gravity = Gravity.CENTER_VERTICAL
-                                addView(UiKit.pill(context, egg.name, tColor, Color.WHITE).apply {
-                                    layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 108), LinearLayout.LayoutParams.WRAP_CONTENT)
-                                })
-                                addView(UiKit.text(context, "⏳  ${formatDurationLabel(egg.hatchDurationSeconds)}", 13, UiKit.textPrimary(context), true))
-                            })
-                            addView(UiKit.spacer(context, 4))
-                        }
-                    }
-                }
-            })
-            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(
+                UiKit.text(context, "🥚 Khu Ấp Trứng", 17, UiKit.textPrimary(context), true),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                solidBadge(
+                    context,
+                    "${viewModel.activeIncubators.size} đang ấp",
+                    0xFFFEF3C7.toInt(),
+                    0xFF92400E.toInt(),
+                    0xFFF59E0B.toInt(),
+                    10.5f
+                )
+            )
         })
 
-        val incubatorCard = UiKit.card(context, padding = 18).apply {
-            gravity = Gravity.CENTER
-
-            val active = viewModel.activeIncubator
-            if (active == null) {
+        val activeList = viewModel.activeIncubators
+        if (activeList.isEmpty()) {
+            addView(lightCard(context, 18).apply {
+                gravity = Gravity.CENTER
                 addView(
                     createGraphicEggView(
                         context,
                         intArrayOf(0xFFD3DCE6.toInt(), 0xFF9FB1C3.toInt()),
-                        widthDp = 50,
-                        heightDp = 64,
-                        isGrayscale = true
+                        widthDp = 46,
+                        heightDp = 58
                     )
                 )
-                addView(UiKit.text(context, "Ôi chỗ ấp trống rồi!", 15, UiKit.textPrimary(context), true, Gravity.CENTER))
-                addView(UiKit.text(context, "Hãy chọn 1 quả trứng từ Kho Đồ ở trên rồi bấm \"Đem Ấp\" nhé ✨", 12, UiKit.textSecondary(context), false, Gravity.CENTER))
-            } else {
-                val currentEgg = shopEggs.firstOrNull { it.eggType == active.eggType } ?: shopEggs.first()
-                val style = eggStyleFor(active.eggType)
-                val remaining = active.currentRemainingSeconds(SystemClock.elapsedRealtime())
+                addView(UiKit.text(context, "Chưa có trứng nào đang ấp", 15, DARK_INK, true, Gravity.CENTER))
+                addView(UiKit.text(context, "Chọn 1 quả trứng ở Cửa hàng phía trên để bắt đầu ấp ngay nhé ✨", 12, DARK_BODY, false, Gravity.CENTER))
+            })
+        } else {
+            val nowMs = SystemClock.elapsedRealtime()
+            activeList.forEach { inc ->
+                val eggMeta = viewModel.shopEggs.firstOrNull { it.eggType == inc.eggType }
+                val eggName = eggMeta?.name ?: inc.eggType
+                val style = eggStyleFor(inc.eggType)
+                val remaining = inc.currentRemainingSeconds(nowMs)
+                val ready = remaining == 0
 
-                addView(createGraphicEggView(context, style.gradientColors, widthDp = 54, heightDp = 68))
-                addView(UiKit.text(context, "Đang ấp: ${currentEgg.name}", 15, UiKit.textPrimary(context), true, Gravity.CENTER))
+                val incCard = lightCard(context, 14).apply {
+                    addView(UiKit.row(context, 12).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(createGraphicEggView(context, style.gradientColors, widthDp = 44, heightDp = 56))
+                        addView(UiKit.column(context, 6).apply {
+                            addView(UiKit.text(context, "Đang ấp: $eggName", 15, DARK_INK, true))
+                            val countdownTv = solidBadge(
+                                context,
+                                if (ready) "✨ Trứng đã sẵn sàng nở!" else "⏱ Còn lại: ${formatCountdown(remaining)}",
+                                if (ready) 0xFFDCFCE7.toInt() else 0xFFFEF3C7.toInt(),
+                                if (ready) 0xFF166534.toInt() else 0xFF92400E.toInt(),
+                                textSizeSp = 11.5f
+                            )
+                            addView(countdownTv)
+                            val progressView = UiKit.progressBar(
+                                context,
+                                inc.progressFraction(nowMs),
+                                style.buttonColor,
+                                TRACK_LIGHT
+                            )
+                            addView(progressView)
 
-                val pillLabel = if (remaining > 0) "⏱ Còn lại: ${formatCountdown(remaining)}" else "✨ Trứng đã sẵn sàng nở!"
-                countdownLabel = UiKit.pill(
-                    context,
-                    pillLabel,
-                    if (remaining > 0) UiKit.color(context, R.color.status_warning_bg) else UiKit.color(context, R.color.status_success_bg),
-                    if (remaining > 0) UiKit.color(context, R.color.status_warning_text) else UiKit.color(context, R.color.status_success_text)
-                )
-                addView(countdownLabel)
-
-                hatchBtn = UiKit.gradientButton(
-                    context,
-                    if (remaining > 0) "Ấp Nở (${formatCountdown(remaining)})" else "Ấp Nở Ngay ✨",
-                    UiKit.color(context, R.color.zone_green),
-                    UiKit.color(context, R.color.zone_green_end),
-                    Color.WHITE
-                ) {
-                    viewModel.hatchIncubator { res ->
-                        res.onSuccess { hatched ->
-                            val pet = hatched.pet
-                            val (rColorRes, _) = rarityStyle(pet.rarity)
-                            showHarmonyDialog(context, "🎊", "Trứng Đã Nở!") {
-                                addView(UiKit.column(context, 6).apply {
-                                    gravity = Gravity.CENTER
-                                    addView(UiKit.text(context, pet.emoji, 48, gravity = Gravity.CENTER))
-                                    addView(UiKit.text(context, "${pet.name} (${pet.title})", 15, UiKit.textPrimary(context), true, Gravity.CENTER))
-                                    addView(UiKit.pill(context, pet.rarity.replaceFirstChar { it.uppercaseChar() }, UiKit.color(context, rColorRes), Color.WHITE))
-                                    addView(UiKit.spacer(context, 4))
-                                    val note = if (hatched.newlyUnlocked) {
-                                        "Linh thú mới toanh đã được mở khóa trong bộ sưu tập!"
-                                    } else {
-                                        "Bạn đã sở hữu thêm 1 bạn ${pet.title} (Tổng: ${pet.quantity})!"
+                            val hatchBtn = solidActionButton(
+                                context,
+                                if (ready) "🐣 Nở trứng ngay ✨" else "⚡ Ấp nhanh (${formatCountdown(remaining)})",
+                                if (ready) 0xFF15803D.toInt() else 0xFFD97706.toInt(),
+                                Color.WHITE,
+                                12.5f
+                            ) {
+                                val isInstant = inc.currentRemainingSeconds(SystemClock.elapsedRealtime()) > 0
+                                viewModel.hatchIncubator(inc.id, instant = isInstant) { res ->
+                                    res.onSuccess { hatched ->
+                                        val pet = hatched.pet
+                                        val theme = rarityThemeFor(pet.rarity)
+                                        showHarmonyDialog(context, "🎊", "Chúc Mừng! Trứng Đã Nở!") {
+                                            addView(UiKit.column(context, 8).apply {
+                                                gravity = Gravity.CENTER
+                                                addView(
+                                                    createPortraitPetImageFrame(
+                                                        context,
+                                                        pet,
+                                                        heightDp = 180,
+                                                        borderColor = theme.cardBorderColor,
+                                                        grayscale = false,
+                                                        widthDp = 135
+                                                    )
+                                                )
+                                                addView(UiKit.text(context, pet.name, 17, DARK_INK, true, Gravity.CENTER))
+                                                addView(solidBadge(context, theme.title, theme.accentColor, Color.WHITE))
+                                                if (pet.description.isNotBlank()) {
+                                                    addView(UiKit.text(context, pet.description, 12, DARK_BODY, false, Gravity.CENTER))
+                                                }
+                                                val note = if (hatched.newlyUnlocked) {
+                                                    "🎉 Linh thú mới đã được mở khóa trong Bộ sưu tập!"
+                                                } else {
+                                                    "✨ Bạn vừa nhận thêm 1 ${pet.name} (Tổng: ×${pet.quantity})!"
+                                                }
+                                                addView(UiKit.text(context, note, 12, DARK_INK, true, Gravity.CENTER))
+                                            })
+                                        }
+                                    }.onFailure { err ->
+                                        showHarmonyDialog(context, "⏳", "Không Thể Nở Trứng") {
+                                            addView(UiKit.text(context, err.message ?: "Đã có lỗi xảy ra.", 13, DARK_INK))
+                                        }
+                                        viewModel.loadPetState()
                                     }
-                                    addView(UiKit.text(context, note, 12, UiKit.textSecondary(context), false, Gravity.CENTER))
-                                })
+                                }
+                            }.apply {
+                                isEnabled = !viewModel.petActionInProgress
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                )
                             }
-                        }.onFailure { err ->
-                            showHarmonyDialog(context, "⏳", "Trứng Chưa Nở") {
-                                addView(UiKit.text(context, err.message ?: "Trứng vẫn đang trong quá trình ấp.", 13, UiKit.textPrimary(context)))
-                            }
-                            viewModel.loadPetState()
-                        }
-                    }
-                }.apply {
-                    isEnabled = !viewModel.petActionInProgress
-                    textSize = 13f
-                    setPadding(UiKit.dp(context, 24), UiKit.dp(context, 10), UiKit.dp(context, 24), UiKit.dp(context, 10))
+                            addView(hatchBtn)
+
+                            rowRefs.add(IncubatorRowRefs(inc, countdownTv, progressView, hatchBtn))
+                        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    })
                 }
-                addView(hatchBtn)
+                addView(incCard)
             }
         }
-        addView(incubatorCard)
     }
     mainPage.addView(incubatorSection)
 
@@ -613,113 +691,192 @@ fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (S
     mainPage.addView(UiKit.divider(context))
     mainPage.addView(UiKit.spacer(context, 14))
 
-    val collectionSection = UiKit.column(context, 8).apply {
-        val unlockedCount = viewModel.pets.count { it.unlocked }
-        val totalCount = viewModel.pets.size
+    // =====================================================
+    // KHU VỰC 3: BỘ SƯU TẬP LINH THÚ (4 KHU VỰC THEO ĐỘ HIẾM)
+    // =====================================================
+    val unlockedCount = viewModel.pets.count { it.isUnlocked }
+    val totalCount = viewModel.pets.size
 
-        addView(UiKit.row(context, 6).apply {
+    mainPage.addView(UiKit.row(context, 6).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(
+            UiKit.text(context, "🏆 Bộ Sưu Tập Linh Thú", 18, UiKit.textPrimary(context), true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        addView(
+            solidBadge(
+                context,
+                "$unlockedCount/$totalCount đã sở hữu",
+                0xFFEDE9FE.toInt(),
+                0xFF5B21B6.toInt(),
+                0xFFA78BFA.toInt(),
+                11f
+            )
+        )
+    })
+
+    RARITY_SECTIONS.forEach { section ->
+        val sectionPets = viewModel.pets.filter { it.rarity.equals(section.key, ignoreCase = true) }
+        val sectionUnlocked = sectionPets.count { it.isUnlocked }
+
+        mainPage.addView(UiKit.spacer(context, 14))
+        mainPage.addView(UiKit.row(context, 6).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(
-                UiKit.text(context, "🏆 Bộ Sưu Tập Linh Thú", 17, UiKit.textPrimary(context), true),
+                UiKit.text(context, "${section.icon} ${section.title}", 16, UiKit.textPrimary(context), true),
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             )
             addView(
-                UiKit.pill(
+                solidBadge(
                     context,
-                    "$unlockedCount/$totalCount đã mở",
-                    UiKit.color(context, R.color.zone_purple_soft),
-                    UiKit.color(context, R.color.zone_purple_text)
-                ).apply { textSize = 10f }
+                    "$sectionUnlocked/${sectionPets.size}",
+                    section.cardBgColor,
+                    DARK_INK,
+                    section.cardBorderColor,
+                    10.5f
+                )
             )
         })
+        mainPage.addView(UiKit.spacer(context, 8))
 
-        val petsGrid = UiKit.column(context, 8)
-        viewModel.pets.chunked(4).forEach { rowPets ->
-            petsGrid.addView(UiKit.row(context, 6).apply {
-                rowPets.forEach { pet ->
-                    val (rarityColorRes, cardBgColorRes) = rarityStyle(pet.rarity)
-                    val rarityColor = UiKit.color(context, rarityColorRes)
-                    val petBg = UiKit.color(context, cardBgColorRes)
-                    val rarityLabel = pet.rarity.replaceFirstChar { it.uppercaseChar() }
-
-                    addView(UiKit.column(context, 4).apply {
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        setPadding(UiKit.dp(context, 4), UiKit.dp(context, 8), UiKit.dp(context, 4), UiKit.dp(context, 8))
-
-                        if (pet.unlocked) {
-                            UiKit.outlinedBackground(this, petBg, rarityColor, 16, 2)
-                            elevation = UiKit.dp(context, 2).toFloat()
-
-                            val avatarCircle = FrameLayout(context).apply {
-                                val haloSize = UiKit.dp(context, 38)
-                                layoutParams = LinearLayout.LayoutParams(haloSize, haloSize)
-                                background = GradientDrawable().apply {
-                                    shape = GradientDrawable.OVAL
-                                    setColor(UiKit.surfaceCard(context))
-                                    setStroke(UiKit.dp(context, 1), rarityColor)
-                                }
-                                addView(UiKit.text(context, pet.emoji, 22, gravity = Gravity.CENTER).apply {
-                                    layoutParams = FrameLayout.LayoutParams(
-                                        FrameLayout.LayoutParams.MATCH_PARENT,
-                                        FrameLayout.LayoutParams.MATCH_PARENT
-                                    )
-                                })
-                            }
-                            addView(avatarCircle)
-                            addView(UiKit.text(context, pet.title, 10, UiKit.textPrimary(context), true, Gravity.CENTER))
-                            addView(UiKit.pill(context, rarityLabel, rarityColor, Color.WHITE).apply {
-                                textSize = 8f
-                                setPadding(UiKit.dp(context, 5), UiKit.dp(context, 1), UiKit.dp(context, 5), UiKit.dp(context, 1))
-                            })
-                            if (pet.quantity > 1) {
-                                addView(UiKit.pill(context, "×${pet.quantity}", UiKit.textPrimary(context), UiKit.surfaceCard(context)).apply {
-                                    textSize = 8.5f
-                                    setPadding(UiKit.dp(context, 6), 0, UiKit.dp(context, 6), 0)
-                                })
-                            } else {
-                                addView(UiKit.spacer(context, 4))
-                            }
-                        } else {
-                            val lockedBg = UiKit.color(context, R.color.locked_surface)
-                            val lockedBorder = UiKit.cardBorder(context)
-                            val lockedFg = UiKit.color(context, R.color.locked_text)
-                            background = GradientDrawable().apply {
-                                cornerRadius = UiKit.dp(context, 16).toFloat()
-                                setColor(lockedBg)
-                                setStroke(UiKit.dp(context, 1), lockedBorder, UiKit.dp(context, 4).toFloat(), UiKit.dp(context, 2).toFloat())
-                            }
-                            val shadowCircle = FrameLayout(context).apply {
-                                val haloSize = UiKit.dp(context, 38)
-                                layoutParams = LinearLayout.LayoutParams(haloSize, haloSize)
-                                background = GradientDrawable().apply {
-                                    shape = GradientDrawable.OVAL
-                                    setColor(UiKit.surfaceElevated(context))
-                                }
-                                addView(UiKit.text(context, "?", 18, lockedFg, true, Gravity.CENTER).apply {
-                                    layoutParams = FrameLayout.LayoutParams(
-                                        FrameLayout.LayoutParams.MATCH_PARENT,
-                                        FrameLayout.LayoutParams.MATCH_PARENT
-                                    )
-                                })
-                            }
-                            addView(shadowCircle)
-                            addView(UiKit.text(context, "???", 10, lockedFg, true, Gravity.CENTER))
-                            addView(UiKit.pill(context, "Chưa có", UiKit.surfaceCard(context), lockedFg).apply {
-                                textSize = 8f
-                                setPadding(UiKit.dp(context, 5), UiKit.dp(context, 1), UiKit.dp(context, 5), UiKit.dp(context, 1))
-                            })
-                            addView(UiKit.spacer(context, 4))
-                        }
-                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                }
-                repeat(4 - rowPets.size) {
-                    addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-                }
+        if (sectionPets.isEmpty()) {
+            mainPage.addView(UiKit.column(context, 4).apply {
+                setPadding(UiKit.dp(context, 14), UiKit.dp(context, 14), UiKit.dp(context, 14), UiKit.dp(context, 14))
+                UiKit.outlinedBackground(this, section.cardBgColor, section.cardBorderColor, 16, 1)
+                addView(UiKit.text(context, "Chưa có linh thú trong nhóm ${section.title}.", 12, DARK_INK, true))
             })
+        } else {
+            val petsGrid = UiKit.column(context, 10)
+            sectionPets.chunked(2).forEach { rowPets ->
+                petsGrid.addView(UiKit.row(context, 10).apply {
+                    rowPets.forEach { pet ->
+                        addView(UiKit.column(context, 8).apply {
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            setPadding(UiKit.dp(context, 10), UiKit.dp(context, 10), UiKit.dp(context, 10), UiKit.dp(context, 10))
+                            UiKit.outlinedBackground(
+                                this,
+                                section.cardBgColor,
+                                section.cardBorderColor,
+                                18,
+                                if (pet.isUnlocked) 2 else 1
+                            )
+                            elevation = if (pet.isUnlocked) UiKit.dp(context, 3).toFloat() else 0f
+                            isClickable = true
+                            isFocusable = true
+
+                            // Portrait 3:4 tall image frame (196dp high) - NO text overlaid
+                            addView(
+                                createPortraitPetImageFrame(
+                                    context = context,
+                                    pet = pet,
+                                    heightDp = 196,
+                                    borderColor = section.cardBorderColor,
+                                    grayscale = !pet.isUnlocked
+                                )
+                            )
+
+                            // Dedicated high-contrast footer below portrait image
+                            val footerBox = UiKit.column(context, 4).apply {
+                                gravity = Gravity.CENTER_HORIZONTAL
+                                setPadding(UiKit.dp(context, 8), UiKit.dp(context, 8), UiKit.dp(context, 8), UiKit.dp(context, 8))
+                                UiKit.outlinedBackground(this, CARD_WHITE, section.cardBorderColor, 12, 1)
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                )
+                            }
+
+                            if (pet.isUnlocked) {
+                                footerBox.addView(UiKit.text(context, pet.name, 14, DARK_INK, true, Gravity.CENTER))
+                                footerBox.addView(UiKit.row(context, 6).apply {
+                                    gravity = Gravity.CENTER
+                                    addView(
+                                        solidBadge(
+                                            context,
+                                            section.key.replaceFirstChar { it.uppercaseChar() },
+                                            section.accentColor,
+                                            Color.WHITE,
+                                            textSizeSp = 9.5f
+                                        )
+                                    )
+                                    if (pet.quantity > 1) {
+                                        addView(
+                                            solidBadge(
+                                                context,
+                                                "×${pet.quantity}",
+                                                DARK_INK,
+                                                Color.WHITE,
+                                                textSizeSp = 9.5f
+                                            )
+                                        )
+                                    }
+                                })
+                                setOnClickListener {
+                                    showHarmonyDialog(context, pet.emoji.ifBlank { "🐾" }, pet.name) {
+                                        addView(UiKit.column(context, 8).apply {
+                                            gravity = Gravity.CENTER
+                                            addView(
+                                                createPortraitPetImageFrame(
+                                                    context,
+                                                    pet,
+                                                    heightDp = 210,
+                                                    borderColor = section.cardBorderColor,
+                                                    grayscale = false,
+                                                    widthDp = 158
+                                                )
+                                            )
+                                            addView(solidBadge(context, section.title, section.accentColor, Color.WHITE))
+                                            if (pet.description.isNotBlank()) {
+                                                addView(UiKit.text(context, pet.description, 13, DARK_BODY, false, Gravity.CENTER))
+                                            }
+                                            addView(UiKit.text(context, "Đang sở hữu: ×${pet.quantity.coerceAtLeast(1)}", 12, DARK_INK, true))
+                                        })
+                                    }
+                                }
+                            } else {
+                                footerBox.addView(UiKit.text(context, "???", 14, DARK_INK, true, Gravity.CENTER))
+                                footerBox.addView(
+                                    solidBadge(
+                                        context,
+                                        "Chưa sở hữu",
+                                        0xFFE5E7EB.toInt(),
+                                        DARK_BODY,
+                                        0xFF9CA3AF.toInt(),
+                                        9.5f
+                                    )
+                                )
+                                setOnClickListener {
+                                    showHarmonyDialog(context, "🔒", "Linh Thú Bí Ẩn") {
+                                        addView(UiKit.column(context, 8).apply {
+                                            gravity = Gravity.CENTER
+                                            addView(
+                                                createPortraitPetImageFrame(
+                                                    context,
+                                                    pet,
+                                                    heightDp = 190,
+                                                    borderColor = section.cardBorderColor,
+                                                    grayscale = true,
+                                                    widthDp = 142
+                                                )
+                                            )
+                                            addView(UiKit.text(context, "Độ hiếm: ${section.title}", 13, DARK_INK, true))
+                                            addView(UiKit.text(context, "Hãy mua trứng ở Cửa hàng và ấp nở để mở khóa linh thú này!", 12, DARK_BODY, false, Gravity.CENTER))
+                                        })
+                                    }
+                                }
+                            }
+
+                            addView(footerBox)
+                        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    }
+                    if (rowPets.size == 1) {
+                        addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                    }
+                })
+            }
+            mainPage.addView(petsGrid)
         }
-        addView(petsGrid)
     }
-    mainPage.addView(collectionSection)
 
     return UiKit.scrollContent(context, mainPage)
 }

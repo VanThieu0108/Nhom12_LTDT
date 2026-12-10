@@ -31,13 +31,78 @@ export const EGG_TYPES_SEED = [
 ];
 
 export const PETS_SEED = [
-  { name: 'Sunny Bunny', title: 'Thỏ Mặt Trời', species: 'bunny', emoji: '🐰', rarity: 'common' },
-  { name: 'Milo Fox', title: 'Cáo Tinh Anh', species: 'fox', emoji: '🦊', rarity: 'common' },
-  { name: 'Cloud Cat', title: 'Miêu Bạch Vân', species: 'cat', emoji: '🐱', rarity: 'common' },
-  { name: 'Golden Fox', title: 'Hồ Ly Kim Quang', species: 'fox', emoji: '🦊', rarity: 'rare' },
-  { name: 'Moon Panda', title: 'Nguyệt Dạ Hùng', species: 'panda', emoji: '🐼', rarity: 'rare' },
-  { name: 'Star Dragon', title: 'Long Thần Tinh Tú', species: 'dragon', emoji: '🐲', rarity: 'epic' },
-  { name: 'Rainbow Unicorn', title: 'Kỳ Lân Cầu Vồng', species: 'unicorn', emoji: '🦄', rarity: 'legendary' }
+  {
+    name: 'Sunny Bunny',
+    title: 'Thỏ Mặt Trời',
+    species: 'bunny',
+    emoji: '🐰',
+    rarity: 'common',
+    unlockCost: 50,
+    description: 'Chú thỏ năng động mang ánh nắng ấm áp đến hòn đảo từ vựng.'
+  },
+  {
+    name: 'Milo Fox',
+    title: 'Cáo Tinh Anh',
+    species: 'fox',
+    emoji: '🦊',
+    rarity: 'common',
+    unlockCost: 50,
+    description: 'Cáo nhỏ nhanh nhẹn giúp bạn ghi nhớ từ mới cực nhanh.'
+  },
+  {
+    name: 'Cloud Cat',
+    title: 'Miêu Bạch Vân',
+    species: 'cat',
+    emoji: '🐱',
+    rarity: 'common',
+    unlockCost: 50,
+    description: 'Mèo mây trắng dịu dàng đồng hành cùng bạn mỗi ngày.'
+  },
+  {
+    name: 'Golden Fox',
+    title: 'Hồ Ly Kim Quang',
+    species: 'fox',
+    emoji: '🦊',
+    rarity: 'rare',
+    unlockCost: 150,
+    description: 'Hồ ly lông vàng lấp lánh biểu tượng của sự thông minh.'
+  },
+  {
+    name: 'Moon Panda',
+    title: 'Nguyệt Dạ Hùng',
+    species: 'panda',
+    emoji: '🐼',
+    rarity: 'rare',
+    unlockCost: 150,
+    description: 'Gấu trúc ánh trăng yêu thích những thử thách đọc hiểu.'
+  },
+  {
+    name: 'Star Dragon',
+    title: 'Long Thần Tinh Tú',
+    species: 'dragon',
+    emoji: '🐲',
+    rarity: 'epic',
+    unlockCost: 350,
+    description: 'Rồng nhỏ canh giữ bầu trời sao và những câu đố hóc búa.'
+  },
+  {
+    name: 'Crystal Phoenix',
+    title: 'Phượng Hoàng Pha Lê',
+    species: 'phoenix',
+    emoji: '🦅',
+    rarity: 'epic',
+    unlockCost: 350,
+    description: 'Phượng hoàng rực sáng truyền cảm hứng cho chuỗi ngày học tập.'
+  },
+  {
+    name: 'Rainbow Unicorn',
+    title: 'Kỳ Lân Cầu Vồng',
+    species: 'unicorn',
+    emoji: '🦄',
+    rarity: 'legendary',
+    unlockCost: 500,
+    description: 'Linh thú huyền thoại mang phép màu cầu vồng và tri thức vô tận.'
+  }
 ];
 
 const SCHEMA_SQL = `
@@ -158,15 +223,36 @@ CREATE TABLE IF NOT EXISTS pets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name VARCHAR(48) NOT NULL UNIQUE,
   title VARCHAR(64),
-  species VARCHAR(48) NOT NULL,
+  species VARCHAR(48) NOT NULL DEFAULT 'spirit',
   emoji VARCHAR(16),
   rarity VARCHAR(16) NOT NULL CHECK (rarity IN ('common', 'rare', 'epic', 'legendary')),
+  description TEXT,
+  image_data TEXT,
   image_url TEXT,
+  unlock_cost INTEGER NOT NULL DEFAULT 50 CHECK (unlock_cost >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE pets ADD COLUMN IF NOT EXISTS title VARCHAR(64);
 ALTER TABLE pets ADD COLUMN IF NOT EXISTS emoji VARCHAR(16);
+ALTER TABLE pets ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE pets ADD COLUMN IF NOT EXISTS image_data TEXT;
+ALTER TABLE pets ADD COLUMN IF NOT EXISTS unlock_cost INTEGER NOT NULL DEFAULT 50;
+ALTER TABLE pets ALTER COLUMN species SET DEFAULT 'spirit';
+UPDATE pets SET image_data = image_url WHERE image_data IS NULL AND image_url IS NOT NULL;
+
+CREATE OR REPLACE VIEW pet_catalog AS
+SELECT id,
+       name,
+       title,
+       species,
+       emoji,
+       rarity,
+       description,
+       COALESCE(image_data, image_url) AS image_data,
+       unlock_cost,
+       created_at
+FROM pets;
 
 CREATE TABLE IF NOT EXISTS user_pets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -191,8 +277,7 @@ CREATE TABLE IF NOT EXISTS incubators (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS one_active_incubator_per_user
-  ON incubators(user_id) WHERE claimed_at IS NULL;
+DROP INDEX IF EXISTS one_active_incubator_per_user;
 CREATE INDEX IF NOT EXISTS incubators_user_created_idx ON incubators(user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS battle_matches (
@@ -311,15 +396,28 @@ export async function initializeDatabase() {
       );
     }
 
-    for (const pet of PETS_SEED) {
-      await client.query(
-        `INSERT INTO pets (name, title, species, emoji, rarity)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (name) DO UPDATE
-           SET title = COALESCE(pets.title, EXCLUDED.title),
-               emoji = COALESCE(pets.emoji, EXCLUDED.emoji)`,
-        [pet.name, pet.title, pet.species, pet.emoji, pet.rarity]
-      );
+    const petCountRes = await client.query('SELECT COUNT(*)::int AS count FROM pets');
+    if (petCountRes.rows[0].count === 0) {
+      for (const pet of PETS_SEED) {
+        await client.query(
+          `INSERT INTO pets (name, title, species, emoji, rarity, description, unlock_cost)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (name) DO NOTHING`,
+          [pet.name, pet.title, pet.species, pet.emoji, pet.rarity, pet.description, pet.unlockCost]
+        );
+      }
+    } else {
+      for (const pet of PETS_SEED) {
+        await client.query(
+          `UPDATE pets
+           SET title = COALESCE(title, $2),
+               emoji = COALESCE(emoji, $3),
+               description = COALESCE(description, $4),
+               unlock_cost = CASE WHEN unlock_cost = 50 THEN $5 ELSE unlock_cost END
+           WHERE name = $1`,
+          [pet.name, pet.title, pet.emoji, pet.description, pet.unlockCost]
+        );
+      }
     }
 
     const adminResult = await seedDefaultAdminIfMissing(client);

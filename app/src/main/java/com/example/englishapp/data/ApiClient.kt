@@ -68,9 +68,11 @@ object ApiClient {
         val normalizedPath = if (path.startsWith("/")) path else "/$path"
         val connection = URL("$baseUrl$normalizedPath").openConnection() as HttpURLConnection
         connection.requestMethod = method
+        connection.useCaches = false
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Cache-Control", "no-cache")
 
         val token = getToken()
         if (!token.isNullOrBlank()) {

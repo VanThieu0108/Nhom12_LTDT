@@ -25,7 +25,6 @@ android {
             .getOrElse("https://kids-english-backend.onrender.com")
         buildConfigField("String", "VOCABULARY_API_BASE_URL", "\"$vocabularyApiBaseUrl\"")
     }
-
     buildTypes {
         release {
             optimization {

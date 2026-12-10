@@ -112,13 +112,36 @@ function parseVocabularyBody(body) {
   };
 }
 
+function optionalImageData(value, field = 'image_data') {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const raw = String(value).trim();
+  if (/^data:image\//i.test(raw)) {
+    const compact = raw.replace(/\s+/g, '');
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(compact)) {
+      throw validationError(`${field} must be a valid base64 image Data URL.`);
+    }
+    if (compact.length > 1_500_000) {
+      throw validationError(`${field} image is too large (max ~1MB).`);
+    }
+    return compact;
+  }
+  return optionalUrl(raw, field);
+}
+
 function parsePetBody(body) {
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
-  const species = typeof body?.species === 'string' ? body.species.trim() : '';
+  const species = typeof body?.species === 'string' && body.species.trim() ? body.species.trim() : 'spirit';
   const rarity = typeof body?.rarity === 'string' ? body.rarity.trim().toLowerCase() : '';
   if (!name || name.length > 48) throw validationError('name must be 1 to 48 characters.');
-  if (!species || species.length > 48) throw validationError('species must be 1 to 48 characters.');
+  if (species.length > 48) throw validationError('species must be at most 48 characters.');
   if (!RARITIES.has(rarity)) throw validationError('rarity must be common, rare, epic, or legendary.');
+
+  const defaultCost = rarity === 'legendary' ? 500 : rarity === 'epic' ? 350 : rarity === 'rare' ? 150 : 50;
+  const unlockCost = body?.unlock_cost === undefined && body?.unlockCost === undefined
+    ? defaultCost
+    : parseIntInRange(body?.unlock_cost ?? body?.unlockCost, { min: 0, max: 100_000, field: 'unlock_cost' });
+
+  const imageData = optionalImageData(body?.image_data ?? body?.imageData ?? body?.imageUrl, 'image_data');
 
   return {
     name,
@@ -126,7 +149,10 @@ function parsePetBody(body) {
     rarity,
     title: optionalTrimmedString(body?.title, 64, 'title'),
     emoji: optionalTrimmedString(body?.emoji, 16, 'emoji'),
-    imageUrl: optionalUrl(body?.imageUrl, 'imageUrl')
+    description: optionalTrimmedString(body?.description, 500, 'description'),
+    unlockCost,
+    imageData,
+    imageUrl: imageData && imageData.startsWith('http') ? imageData : null
   };
 }
 
@@ -336,23 +362,25 @@ export async function deleteVocabulary(request, response) {
 
 export async function listPets(_request, response) {
   const result = await query(
-    `SELECT p.id, p.name, p.title, p.species, p.emoji, p.rarity, p.image_url, p.created_at,
-            COUNT(up.id)::int AS owners
+    `SELECT p.id, p.name, p.title, p.species, p.emoji, p.rarity, p.description,
+            COALESCE(p.image_data, p.image_url) AS image_data, p.image_url, p.unlock_cost,
+            p.created_at, COUNT(up.id)::int AS owners
      FROM pets p
      LEFT JOIN user_pets up ON up.pet_id = p.id
      GROUP BY p.id
      ORDER BY CASE p.rarity WHEN 'legendary' THEN 1 WHEN 'epic' THEN 2 WHEN 'rare' THEN 3 ELSE 4 END, p.name`
   );
+  response.set('Cache-Control', 'no-store');
   response.json({ pets: result.rows });
 }
 
 export async function createPet(request, response) {
   const data = parsePetBody(request.body);
   const result = await query(
-    `INSERT INTO pets (name, title, species, emoji, rarity, image_url)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id, name, title, species, emoji, rarity, image_url, created_at`,
-    [data.name, data.title ?? data.name, data.species, data.emoji, data.rarity, data.imageUrl]
+    `INSERT INTO pets (name, title, species, emoji, rarity, description, image_data, image_url, unlock_cost)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, name, title, species, emoji, rarity, description, image_data, image_url, unlock_cost, created_at`,
+    [data.name, data.title ?? data.name, data.species, data.emoji, data.rarity, data.description, data.imageData, data.imageUrl, data.unlockCost]
   );
   response.status(201).json({ pet: result.rows[0] });
 }
@@ -362,11 +390,18 @@ export async function updatePet(request, response) {
   const data = parsePetBody(request.body);
   const result = await query(
     `UPDATE pets
-     SET name = $2, title = COALESCE($3, title), species = $4,
-         emoji = COALESCE($5, emoji), rarity = $6, image_url = $7
+     SET name = $2,
+         title = COALESCE($3, title),
+         species = $4,
+         emoji = COALESCE($5, emoji),
+         rarity = $6,
+         description = $7,
+         image_data = $8,
+         image_url = $9,
+         unlock_cost = $10
      WHERE id = $1
-     RETURNING id, name, title, species, emoji, rarity, image_url, created_at`,
-    [id, data.name, data.title, data.species, data.emoji, data.rarity, data.imageUrl]
+     RETURNING id, name, title, species, emoji, rarity, description, image_data, image_url, unlock_cost, created_at`,
+    [id, data.name, data.title, data.species, data.emoji, data.rarity, data.description, data.imageData, data.imageUrl, data.unlockCost]
   );
   if (!result.rowCount) throw new HttpError(404, 'Pet not found.', 'pet_not_found');
   response.json({ pet: result.rows[0] });
