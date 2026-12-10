@@ -28,6 +28,7 @@ import com.example.englishapp.viewmodel.RunnerQuestionGenerator
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.roundToInt
 
 fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
     val padH = UiKit.dimen(context, R.dimen.space_lg)
@@ -36,8 +37,43 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
         setPadding(padH, UiKit.dimen(context, R.dimen.space_sm), padH, UiKit.dimen(context, R.dimen.space_md))
     }
 
-    val runnerLives = 3
-    val runnerScore = 0
+    var runnerLives = 3
+    var runnerScore = 0
+    var runnerCombo = 0
+    var runnerDistance = 0
+
+    if (viewModel.isVocabularyLoading) {
+        page.addView(UiKit.topBar(context, "🐦 Vocabulary Run", "‹ Quit", { navigate("arcade") }))
+        page.addView(UiKit.card(context, padding = 22).apply {
+            gravity = Gravity.CENTER
+            addView(UiKit.text(context, "📚", 40, gravity = Gravity.CENTER))
+            addView(UiKit.text(
+                context,
+                "Đang tải từ vựng từ máy chủ...",
+                18,
+                UiKit.textPrimary(context),
+                true,
+                Gravity.CENTER
+            ))
+            addView(UiKit.text(
+                context,
+                "Vui lòng chờ trong giây lát. Màn hình sẽ tự cập nhật khi từ vựng sẵn sàng.",
+                13,
+                UiKit.textSecondary(context),
+                false,
+                Gravity.CENTER
+            ))
+            addView(UiKit.gradientButton(
+                context,
+                "Back to Arcade",
+                UiKit.color(context, R.color.zone_blue),
+                UiKit.color(context, R.color.zone_blue_end),
+                Color.WHITE
+            ) { navigate("arcade") })
+        })
+        return page
+    }
+
     val questionGenerator = RunnerQuestionGenerator(viewModel.words)
 
     if (!questionGenerator.hasEnoughVocabulary) {
@@ -82,6 +118,11 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
     lateinit var pauseBtn: TextView
     lateinit var meaningText: TextView
     lateinit var gateProgressFill: View
+    lateinit var scorePill: TextView
+    lateinit var livesPill: TextView
+    lateinit var trackContainer: android.widget.FrameLayout
+    lateinit var gameOverCard: LinearLayout
+    lateinit var finalScoreText: TextView
     val wordChipViews = ArrayList<TextView>(3)
     var activeLaneIndex = 1
     var currentQuestion: RunnerQuestion? = questionGenerator.nextQuestion()
@@ -142,6 +183,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
         gravity = Gravity.CENTER_VERTICAL
         addView(
             UiKit.button(context, "‹ Quit", UiKit.surfaceCard(context), UiKit.textPrimary(context)) {
+                viewModel.saveRunnerProgressOnExit(runnerScore, runnerDistance)
                 navigate("arcade")
             }.apply {
                 textSize = 12f
@@ -149,8 +191,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
             }
         )
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        addView(
-            UiKit.pill(
+        scorePill = UiKit.pill(
                 context,
                 "⭐ $runnerScore",
                 UiKit.color(context, R.color.brand_gold_soft),
@@ -159,9 +200,8 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
                 textSize = 11f
                 setPadding(UiKit.dp(context, 9), UiKit.dp(context, 5), UiKit.dp(context, 9), UiKit.dp(context, 5))
             }
-        )
-        addView(
-            UiKit.pill(
+        addView(scorePill)
+        livesPill = UiKit.pill(
                 context,
                 "❤️".repeat(runnerLives),
                 UiKit.color(context, R.color.status_error_bg),
@@ -170,9 +210,21 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
                 textSize = 11f
                 setPadding(UiKit.dp(context, 9), UiKit.dp(context, 5), UiKit.dp(context, 9), UiKit.dp(context, 5))
             }
-        )
+        addView(livesPill)
         addView(pauseBtn)
     })
+
+    if (viewModel.vocabularyMessage.startsWith("Offline")) {
+        page.addView(UiKit.pill(
+            context,
+            "⚠️ Không tải được máy chủ — đang dùng từ mẫu",
+            UiKit.color(context, R.color.status_warning_bg),
+            UiKit.color(context, R.color.status_warning_text)
+        ).apply {
+            textSize = 12f
+            gravity = Gravity.CENTER
+        })
+    }
 
     // Top HUD rounded card: target Vietnamese meaning + thin progress bar + 3 lane word summary chips
     page.addView(UiKit.card(context, padding = 12).apply {
@@ -230,16 +282,116 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
         onApproachProgress = { progress ->
             gateProgressFill.scaleX = progress.coerceIn(0.02f, 1f)
         },
-        onGateReachedBird = {
-            currentQuestion = questionGenerator.nextQuestion()
-            applyQuestionToHud(currentQuestion)
+        onGateReachedBird = { reachedLane ->
+            val question = currentQuestion
+            if (question == null) {
+                currentQuestion = questionGenerator.nextQuestion()
+                applyQuestionToHud(currentQuestion)
+            } else {
+                runnerDistance += 25
+                val correct = reachedLane == question.correctLane
+                if (correct) {
+                    runnerCombo += 1
+                    val comboBonus = if (runnerCombo >= 3) ((runnerCombo - 1) / 3 + 1) * 5 else 0
+                    runnerScore += 10 + comboBonus
+                    trackView.showAnswerFeedback(true)
+                } else {
+                    runnerCombo = 0
+                    runnerLives = (runnerLives - 1).coerceAtLeast(0)
+                    trackView.showAnswerFeedback(false)
+                }
+
+                scorePill.text = "⭐ $runnerScore"
+                livesPill.text = "❤️".repeat(runnerLives)
+                if (runnerLives == 0) {
+                    trackView.stopLoop()
+                    finalScoreText.text = "Điểm: $runnerScore"
+                    gameOverCard.visibility = View.VISIBLE
+                    viewModel.saveRunnerProgressOnExit(runnerScore, runnerDistance)
+                } else {
+                    currentQuestion = questionGenerator.nextQuestion()
+                    applyQuestionToHud(currentQuestion)
+                }
+            }
         }
     ).apply {
         minimumHeight = UiKit.dp(context, 250)
     }
     applyQuestionToHud(currentQuestion)
 
-    page.addView(trackView, LinearLayout.LayoutParams(-1, 0, 1f))
+    gameOverCard = UiKit.card(context, padding = 20).apply {
+        visibility = View.GONE
+        addView(UiKit.text(
+            context,
+            "🏁 Kết thúc",
+            22,
+            UiKit.textPrimary(context),
+            true,
+            Gravity.CENTER
+        ))
+        finalScoreText = UiKit.text(
+            context,
+            "Điểm: $runnerScore",
+            18,
+            UiKit.textPrimary(context),
+            true,
+            Gravity.CENTER
+        )
+        addView(finalScoreText)
+        addView(UiKit.row(context, 10).apply {
+            addView(
+                UiKit.gradientButton(
+                    context,
+                    "Chơi lại",
+                    UiKit.color(context, R.color.zone_green),
+                    UiKit.color(context, R.color.zone_green_end),
+                    Color.WHITE
+                ) {
+                    runnerLives = 3
+                    runnerScore = 0
+                    runnerCombo = 0
+                    runnerDistance = 0
+                    scorePill.text = "⭐ 0"
+                    livesPill.text = "❤️".repeat(3)
+                    finalScoreText.text = "Điểm: 0"
+                    gameOverCard.visibility = View.GONE
+                    activeLaneIndex = 1
+                    refreshWordChipsHighlight()
+                    currentQuestion = questionGenerator.nextQuestion()
+                    applyQuestionToHud(currentQuestion)
+                    trackView.resetRun()
+                },
+                LinearLayout.LayoutParams(0, UiKit.dimen(context, R.dimen.button_height_md), 1f)
+            )
+            addView(
+                UiKit.gradientButton(
+                    context,
+                    "Thoát",
+                    UiKit.color(context, R.color.zone_blue),
+                    UiKit.color(context, R.color.zone_blue_end),
+                    Color.WHITE
+                ) {
+                    viewModel.saveRunnerProgressOnExit(runnerScore, runnerDistance)
+                    navigate("arcade")
+                },
+                LinearLayout.LayoutParams(0, UiKit.dimen(context, R.dimen.button_height_md), 1f)
+            )
+        })
+    }
+
+    trackContainer = android.widget.FrameLayout(context).apply {
+        addView(trackView, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        addView(gameOverCard, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
+        ))
+        minimumHeight = UiKit.dp(context, 250)
+    }
+    page.addView(trackContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
     page.addView(UiKit.row(context, 10).apply {
         addView(
@@ -288,11 +440,12 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
             ) {
                 hostActivity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
-            trackView.startLoop()
+            trackView.resumeRun()
         }
 
         override fun onViewDetachedFromWindow(v: View) {
             trackView.stopLoop()
+            viewModel.saveRunnerProgressOnExit(runnerScore, runnerDistance)
             if (hostActivity != null && !hostActivity.isChangingConfigurations) {
                 hostActivity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
@@ -321,7 +474,7 @@ private class RunnerTrackView(
     context: Context,
     private val onLaneChanged: (Int) -> Unit,
     private val onApproachProgress: (Float) -> Unit,
-    private val onGateReachedBird: () -> Unit
+    private val onGateReachedBird: (Int) -> Unit
 ) : View(context) {
 
     private val density = resources.displayMetrics.density
@@ -340,6 +493,8 @@ private class RunnerTrackView(
         UiKit.color(context, R.color.runner_gate_border_mid),
         UiKit.color(context, R.color.runner_gate_border_right)
     )
+    private val feedbackCorrectColor = UiKit.color(context, R.color.status_success_text)
+    private val feedbackWrongColor = UiKit.color(context, R.color.status_error_text)
 
     // Pre-allocated Paints (zero allocation in onDraw)
     private val skyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -469,6 +624,9 @@ private class RunnerTrackView(
     private var isPaused = false
     private var loopRunning = false
     private var lastFrameNanos = 0L
+    private var feedbackElapsed = 0f
+    private var feedbackCorrect = false
+    private var birdShakeElapsed = 0f
 
     private var swipeHandledInDrag = false
     private val swipeThresholdPx = 28f * density
@@ -541,6 +699,45 @@ private class RunnerTrackView(
         }
     }
 
+    fun showAnswerFeedback(correct: Boolean) {
+        feedbackCorrect = correct
+        feedbackElapsed = 0.55f
+        birdShakeElapsed = 0.35f
+        invalidate()
+    }
+
+    fun resetRun() {
+        isPaused = false
+        targetLane = 1
+        currentLanePos = 1f
+        gateZ = zFar
+        dashScrollZ = 0f
+        feedbackElapsed = 0f
+        birdShakeElapsed = 0f
+        onLaneChanged(targetLane)
+        invalidate()
+        startLoop()
+    }
+
+    fun resumeRun() {
+        isPaused = false
+        lastFrameNanos = 0L
+        loopRunning = false
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        startLoop()
+        invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        resumeRun()
+    }
+
+    override fun onDetachedFromWindow() {
+        stopLoop()
+        super.onDetachedFromWindow()
+    }
+
     fun setTargetLane(lane: Int) {
         if (isPaused) return
         val clamped = lane.coerceIn(0, 2)
@@ -560,6 +757,8 @@ private class RunnerTrackView(
             stopChoreographerOnly()
         } else {
             lastFrameNanos = 0L
+            loopRunning = false
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
             startLoop()
         }
         invalidate()
@@ -585,6 +784,8 @@ private class RunnerTrackView(
 
     private fun updateSimulation(dt: Float) {
         flightTime += dt
+        if (feedbackElapsed > 0f) feedbackElapsed = (feedbackElapsed - dt).coerceAtLeast(0f)
+        if (birdShakeElapsed > 0f) birdShakeElapsed = (birdShakeElapsed - dt).coerceAtLeast(0f)
         val lerpFactor = min(1f, dt * 13f)
         currentLanePos += (targetLane - currentLanePos) * lerpFactor
 
@@ -605,7 +806,7 @@ private class RunnerTrackView(
 
         if (gateZ <= zBird) {
             gateZ = zFar
-            onGateReachedBird()
+            onGateReachedBird(currentLanePos.roundToInt().coerceIn(0, 2))
         }
     }
 
@@ -841,7 +1042,11 @@ private class RunnerTrackView(
             // Rounded sign board + distinct border color per lane
             rectF.set(left, boardTop, right, boardBottom)
             canvas.drawRoundRect(rectF, corner, corner, gateBgPaint)
-            gateBorderPaint.color = gateBorderColors[lane]
+            gateBorderPaint.color = if (feedbackElapsed > 0f) {
+                if (feedbackCorrect) feedbackCorrectColor else feedbackWrongColor
+            } else {
+                gateBorderColors[lane]
+            }
             canvas.drawRoundRect(rectF, corner, corner, gateBorderPaint)
 
             // Word text rendered only once gate is large enough to stay crisp
@@ -879,7 +1084,12 @@ private class RunnerTrackView(
         val wingAngle = sin(flightTime * 16f) * 28f
 
         canvas.save()
-        canvas.translate(birdX, birdY)
+        val shakeX = if (birdShakeElapsed > 0f && !feedbackCorrect) {
+            sin(birdShakeElapsed * 80f) * 7f * density
+        } else {
+            0f
+        }
+        canvas.translate(birdX + shakeX, birdY)
         canvas.rotate(tiltDeg)
 
         canvas.drawCircle(0f, 0f, birdRadius, birdBodyPaint)
