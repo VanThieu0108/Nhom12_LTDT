@@ -890,13 +890,19 @@ class MainViewModel : ViewModel() {
                             scrambledLetters = item.wordEn.toList().shuffled(Random(index + level))
                         )
                     }
-                    if (meteorStage == 1 && !meteorGameStarted) {
-                        meteorPool = (meteorPool + words)
-                            .filter { it.english.length in 3..12 && it.english.all(Char::isLetter) }
-                            .distinctBy { it.english.lowercase() }
-                            .ifEmpty { meteorPool }
-                        meteorCurrentWord = meteorPool.firstOrNull { it.english.equals("Apple", true) }
-                            ?: meteorPool.first()
+                    val remoteMeteorPool = words
+                        .filter { it.english.length in 3..12 && it.english.all(Char::isLetter) }
+                        .distinctBy { it.english.lowercase() }
+                    if (remoteMeteorPool.isNotEmpty()) {
+                        meteorPool = remoteMeteorPool
+                        meteorUsedWords.clear()
+                        val currentIsRemote = meteorPool.any {
+                            it.english.equals(meteorCurrentWord.english, ignoreCase = true)
+                        }
+                        if (meteorStage == 1 || !currentIsRemote) {
+                            meteorCurrentWord = meteorPool.firstOrNull { it.english.equals("Apple", true) }
+                                ?: meteorPool.first()
+                        }
                     }
                     runnerPool = (words + runnerFallbackPool)
                         .distinctBy { it.english.lowercase() }

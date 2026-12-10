@@ -673,6 +673,37 @@ fun MinigameMeteorScreen(context: Context, viewModel: MainViewModel, navigate: (
     val gold = UiKit.color(context, R.color.brand_gold)
     val padH = UiKit.dimen(context, R.dimen.space_md)
 
+    if (viewModel.isVocabularyLoading) {
+        val page = UiKit.column(context, 12).apply {
+            setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
+            setBackgroundColor(spaceBg)
+            addView(UiKit.topBar(context, "🚀 Meteor Defense", "‹ Quit", { navigate("arcade") }))
+            addView(UiKit.card(context, cardBg, 20).apply {
+                gravity = Gravity.CENTER
+                addView(UiKit.text(context, "📚", 40, gravity = Gravity.CENTER))
+                addView(UiKit.text(
+                    context,
+                    "Đang tải từ vựng từ máy chủ...",
+                    18,
+                    UiKit.WHITE,
+                    true,
+                    Gravity.CENTER
+                ))
+                addView(UiKit.text(
+                    context,
+                    "Meteor sẽ bắt đầu sau khi tải xong danh sách từ backend.",
+                    13,
+                    mutedText,
+                    false,
+                    Gravity.CENTER
+                ))
+            })
+        }
+        return UiKit.scrollContent(context, page).apply {
+            setBackgroundColor(spaceBg)
+        }
+    }
+
     viewModel.ensureMeteorGameStarted()
     val page = UiKit.column(context, 12).apply {
         setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
