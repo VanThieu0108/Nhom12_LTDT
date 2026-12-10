@@ -24,8 +24,8 @@ import com.example.englishapp.model.QuickMatchResult
 import com.example.englishapp.model.ShopEgg
 import com.example.englishapp.model.User
 import com.example.englishapp.model.Word
-import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
@@ -352,6 +352,7 @@ class MainViewModel : ViewModel() {
     var hasLoadedMinigameRecords = false
         private set
     private var lastSubmittedRunnerDistance = 0
+    private var lastSubmittedRunnerScore = 0
     private var lastSubmittedMeteorScore = 0
 
     var leaderboardPlayers: List<LeaderboardPlayer> = emptyList()
@@ -1543,6 +1544,7 @@ class MainViewModel : ViewModel() {
             notifyVocabularyChanged()
             return false
         }
+
         meteorRevealedLetters.add(selected)
         meteorShotAnimationVersion = METEOR_SHOT_ANIMATION_IDS.incrementAndGet()
         meteorHintedLetters.remove(selected)
@@ -1778,6 +1780,7 @@ class MainViewModel : ViewModel() {
         minigameRecords = emptyMap()
         leaderboardPlayers = emptyList()
         lastSubmittedRunnerDistance = 0
+        lastSubmittedRunnerScore = 0
         lastSubmittedMeteorScore = 0
         user = User("Smart Explorer")
     }
@@ -1880,11 +1883,18 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun saveRunnerProgressOnExit() {
+    fun saveRunnerProgressOnExit(scoreOverride: Int? = null, distanceOverride: Int? = null) {
         if (!ApiClient.hasToken()) return
-        if (runnerDistance > 0 && runnerDistance != lastSubmittedRunnerDistance) {
-            lastSubmittedRunnerDistance = runnerDistance
-            submitMinigameScore("runner", score, runnerDistance)
+        val finalScore = scoreOverride ?: score
+        val finalDistance = distanceOverride ?: runnerDistance
+        if (scoreOverride != null) {
+            if (finalScore == lastSubmittedRunnerScore && finalDistance == lastSubmittedRunnerDistance) return
+            lastSubmittedRunnerScore = finalScore
+            lastSubmittedRunnerDistance = finalDistance
+            submitMinigameScore("runner", finalScore, finalDistance)
+        } else if (finalDistance > 0 && finalDistance != lastSubmittedRunnerDistance) {
+            lastSubmittedRunnerDistance = finalDistance
+            submitMinigameScore("runner", finalScore, finalDistance)
         }
     }
 

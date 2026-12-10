@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -25,7 +26,7 @@ private class MeteorBattleView(
     private val shotVersion: Int,
     private val shieldRescueVersion: Int,
     private val difficulty: Int,
-    private val secondsRemaining: Int
+    private val secondsRemaining: () -> Int
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shotStartedAt = SystemClock.uptimeMillis()
@@ -79,7 +80,7 @@ private class MeteorBattleView(
         val earthRadius = (width * 0.21f).coerceAtMost(68 * density)
         val earthX = width * 0.52f
         val earthY = height * 0.69f
-        val approachProgress = ((METEOR_STAGE_SECONDS - secondsRemaining).toFloat() /
+        val approachProgress = ((METEOR_STAGE_SECONDS - secondsRemaining()).toFloat() /
             METEOR_STAGE_SECONDS).coerceIn(0f, 1f)
         val meteorRadius = (20 + difficulty.coerceAtMost(10)) * density *
             (1f + approachProgress * 0.42f)
@@ -639,7 +640,7 @@ private class MeteorBattleView(
 
 private fun meteorTimerView(context: Context, viewModel: MainViewModel): TextView =
     UiKit.text(context, "", 13, UiKit.WHITE, true, Gravity.CENTER).apply {
-        UiKit.background(this, 0xFF424D7A.toInt(), 30)
+        UiKit.background(this, UiKit.color(context, R.color.meteor_card_bg), 30)
         setPadding(UiKit.dp(context, 12), UiKit.dp(context, 7), UiKit.dp(context, 12), UiKit.dp(context, 7))
         val handler = Handler(Looper.getMainLooper())
         val ticker = object : Runnable {
@@ -647,7 +648,7 @@ private fun meteorTimerView(context: Context, viewModel: MainViewModel): TextVie
                 text = "⏱️ ${viewModel.meteorSecondsRemaining}s"
                 setTextColor(
                     if (viewModel.meteorSecondsRemaining <= 5 && !viewModel.meteorRoundResolved)
-                        0xFFFF8888.toInt() else UiKit.WHITE
+                        UiKit.color(context, R.color.status_error_text) else UiKit.WHITE
                 )
                 handler.postDelayed(this, 200)
             }
@@ -665,110 +666,169 @@ private fun meteorTimerView(context: Context, viewModel: MainViewModel): TextVie
     }
 
 fun MinigameMeteorScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
+    val spaceBg = UiKit.color(context, R.color.meteor_space_bg)
+    val cardBg = UiKit.color(context, R.color.meteor_card_bg)
+    val keyBg = UiKit.color(context, R.color.meteor_key_bg)
+    val mutedText = UiKit.color(context, R.color.meteor_text_muted)
+    val gold = UiKit.color(context, R.color.brand_gold)
+    val padH = UiKit.dimen(context, R.dimen.space_md)
+
     viewModel.ensureMeteorGameStarted()
     val page = UiKit.column(context, 12).apply {
-        setPadding(UiKit.dp(context, 14), UiKit.dp(context, 12), UiKit.dp(context, 14), UiKit.dp(context, 18))
-        setBackgroundColor(0xFF192344.toInt())
+        setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dimen(context, R.dimen.space_xl))
+        setBackgroundColor(spaceBg)
     }
+
     page.addView(UiKit.row(context, 8).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(UiKit.button(context, "Quit", 0xFF343E67.toInt(), UiKit.WHITE) {
+        addView(UiKit.button(context, "‹ Quit", cardBg, UiKit.WHITE) {
             viewModel.saveMeteorProgressOnExit()
             navigate("arcade")
+        }.apply {
+            UiKit.applyRippleSurface(this, cardBg, 0x33FFFFFF, 14)
         })
-        addView(UiKit.text(context, "🚀 Meteor Defense", 18, UiKit.WHITE, true, Gravity.CENTER), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(UiKit.text(context, "⭐ ${viewModel.meteorRunScore}", 14, UiKit.GOLD, true))
+        addView(
+            UiKit.text(context, "🚀 Meteor Defense", 18, UiKit.WHITE, true, Gravity.CENTER),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        addView(UiKit.pill(context, "⭐ ${viewModel.meteorRunScore}", cardBg, gold))
     })
+
     page.addView(UiKit.row(context, 8).apply {
-        addView(UiKit.text(
-            context,
-            "WAVE ${viewModel.meteorStage}  ·  DIFFICULTY ${viewModel.meteorDifficulty}",
-            13,
-            UiKit.WHITE,
-            true
-        ), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(meteorTimerView(context, viewModel), LinearLayout.LayoutParams(-2, -2))
-        addView(UiKit.text(context, "❤️".repeat(viewModel.hearts), 16))
-    })
-    if (viewModel.meteorShieldCharges > 0) {
-        page.addView(UiKit.text(
-            context,
-            "🛡 Energy shield ×${viewModel.meteorShieldCharges}",
-            13,
-            0xFF8DEBFF.toInt(),
-            true,
-            Gravity.CENTER
-        ))
-    }
-    page.addView(MeteorBattleView(
-        context,
-        viewModel.meteorCrackLevel,
-        viewModel.meteorRoundWon,
-        viewModel.hearts <= 0,
-        viewModel.meteorShotAnimationVersion,
-        viewModel.meteorShieldRescueVersion,
-        viewModel.meteorDifficulty,
-        viewModel.meteorSecondsRemaining
-    ), LinearLayout.LayoutParams(-1, UiKit.dp(context, 210)))
-    if (viewModel.isMeteorGameOver) {
-        page.addView(UiKit.card(context, 0xFF552C50.toInt(), 18).apply {
-            addView(UiKit.text(context, "💥  GAME OVER  💥", 25, 0xFFFFC56D.toInt(), true, Gravity.CENTER))
-            addView(UiKit.text(
+        gravity = Gravity.CENTER_VERTICAL
+        addView(
+            UiKit.text(
                 context,
-                if (viewModel.meteorVocabularyExhausted) "You discovered every word!" else "The meteor hit Earth!",
-                16,
+                "WAVE ${viewModel.meteorStage} · DIFFICULTY ${viewModel.meteorDifficulty}",
+                13,
                 UiKit.WHITE,
+                true
+            ),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        addView(meteorTimerView(context, viewModel), LinearLayout.LayoutParams(-2, -2))
+        addView(UiKit.pill(context, "❤️".repeat(viewModel.hearts.coerceAtLeast(0)), cardBg, UiKit.WHITE))
+    })
+
+    if (viewModel.meteorShieldCharges > 0) {
+        page.addView(
+            UiKit.text(
+                context,
+                "🛡 Energy shield ×${viewModel.meteorShieldCharges}",
+                13,
+                UiKit.color(context, R.color.zone_blue_text),
                 true,
                 Gravity.CENTER
-            ))
-            addView(UiKit.text(context, "Run score: ${viewModel.meteorRunScore}", 21, UiKit.GOLD, true, Gravity.CENTER))
+            )
+        )
+    }
+
+    page.addView(
+        MeteorBattleView(
+            context = context,
+            crackLevel = viewModel.meteorCrackLevel,
+            exploded = viewModel.meteorRoundWon,
+            gameOverImpact = viewModel.hearts <= 0,
+            shotVersion = viewModel.meteorShotAnimationVersion,
+            shieldRescueVersion = viewModel.meteorShieldRescueVersion,
+            difficulty = viewModel.meteorDifficulty,
+            secondsRemaining = { viewModel.meteorSecondsRemaining }
+        ),
+        LinearLayout.LayoutParams(-1, UiKit.dp(context, 210))
+    )
+
+    if (viewModel.isMeteorGameOver) {
+        val errorBg = UiKit.color(context, R.color.status_error_bg)
+        page.addView(UiKit.card(context, errorBg, 18).apply {
+            UiKit.outlinedBackground(this, errorBg, UiKit.color(context, R.color.status_error_border), 18)
+            addView(
+                UiKit.text(
+                    context,
+                    "💥 GAME OVER 💥",
+                    25,
+                    UiKit.color(context, R.color.status_error_text),
+                    true,
+                    Gravity.CENTER
+                )
+            )
+            addView(
+                UiKit.text(
+                    context,
+                    if (viewModel.meteorVocabularyExhausted) "You discovered every word!" else "The meteor hit Earth!",
+                    16,
+                    UiKit.textPrimary(context),
+                    true,
+                    Gravity.CENTER
+                )
+            )
+            addView(UiKit.text(context, "Run score: ${viewModel.meteorRunScore}", 21, gold, true, Gravity.CENTER))
             if (viewModel.feedback.isNotBlank()) {
-                addView(UiKit.text(context, viewModel.feedback, 13, 0xFFFFD6D6.toInt(), gravity = Gravity.CENTER))
+                addView(
+                    UiKit.text(
+                        context,
+                        viewModel.feedback,
+                        13,
+                        UiKit.color(context, R.color.status_error_text),
+                        gravity = Gravity.CENTER
+                    )
+                )
             }
         })
-        page.addView(UiKit.button(
-            context,
-            "🔁 Play again",
-            UiKit.PURPLE,
-            UiKit.WHITE
-        ) {
+        page.addView(UiKit.button(context, "🔁 Play again", UiKit.PURPLE, UiKit.WHITE) {
             viewModel.resetMeteorGame()
             navigate("meteor")
         })
     } else {
-        page.addView(UiKit.card(context, 0xFF343E67.toInt(), 15).apply {
-            addView(UiKit.text(context, "Protect Earth! Spell the word:", 14, 0xFFD6DDF7.toInt(), gravity = Gravity.CENTER))
-            addView(UiKit.text(context, viewModel.meteorCurrentWord.vietnamese, 21, UiKit.WHITE, true, Gravity.CENTER))
+        page.addView(UiKit.card(context, cardBg, 15).apply {
+            UiKit.outlinedBackground(this, cardBg, UiKit.cardBorder(context), 18)
+            addView(
+                UiKit.text(context, "Protect Earth! Spell the word:", 14, mutedText, gravity = Gravity.CENTER)
+            )
+            addView(
+                UiKit.text(context, viewModel.meteorCurrentWord.vietnamese, 21, UiKit.WHITE, true, Gravity.CENTER)
+            )
             val targetDisplay = viewModel.meteorTarget.map { letter ->
                 if (letter in viewModel.meteorRevealedCharacters) letter.uppercaseChar() else '_'
             }.joinToString("   ")
-            addView(UiKit.text(context, targetDisplay, 25, UiKit.GOLD, true, Gravity.CENTER))
-            addView(UiKit.text(
+            addView(UiKit.text(context, targetDisplay, 25, gold, true, Gravity.CENTER))
+            addView(
+                UiKit.text(
+                    context,
+                    "Crack charge ${viewModel.meteorCrackLevel}/3 · ${viewModel.meteorTarget.length} letters",
+                    12,
+                    mutedText,
+                    gravity = Gravity.CENTER
+                )
+            )
+        })
+
+        page.addView(
+            UiKit.text(
                 context,
-                "Crack charge  ${viewModel.meteorCrackLevel}/3  ·  ${viewModel.meteorTarget.length} letters",
+                "Tap a letter to fire! Repeated letters light up together.",
                 12,
-                0xFFD6DDF7.toInt(),
+                mutedText,
                 gravity = Gravity.CENTER
-            ))
-        })
-        page.addView(UiKit.text(
-            context,
-            "Tap a letter to fire! Repeated letters light up together.",
-            12,
-            0xFFD6DDF7.toInt(),
-            gravity = Gravity.CENTER
-        ))
-        page.addView(UiKit.button(
-            context,
-            "💡 Hint  ·  ${viewModel.meteorHintCharges} left",
-            if (viewModel.meteorHintCharges > 0) 0xFF9B6B28.toInt() else 0xFF454B62.toInt(),
-            UiKit.WHITE
-        ) {
-            if (viewModel.useMeteorHint()) navigate("meteor")
-        }.apply {
-            isEnabled = viewModel.meteorHintCharges > 0 && !viewModel.meteorRoundResolved
-            alpha = if (isEnabled) 1f else 0.6f
-        })
+            )
+        )
+
+        val hintAvailable = viewModel.meteorHintCharges > 0
+        page.addView(
+            UiKit.button(
+                context,
+                "💡 Hint · ${viewModel.meteorHintCharges} left",
+                if (hintAvailable) UiKit.color(context, R.color.status_warning_bg)
+                else UiKit.color(context, R.color.locked_surface),
+                if (hintAvailable) UiKit.color(context, R.color.status_warning_text)
+                else UiKit.color(context, R.color.locked_text)
+            ) {
+                if (viewModel.useMeteorHint()) navigate("meteor")
+            }.apply {
+                isEnabled = hintAvailable && !viewModel.meteorRoundResolved
+                alpha = if (isEnabled) 1f else 0.6f
+            }
+        )
+
         listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM").forEach { letters ->
             page.addView(UiKit.row(context, 3).apply {
                 letters.forEach { letter ->
@@ -776,47 +836,62 @@ fun MinigameMeteorScreen(context: Context, viewModel: MainViewModel, navigate: (
                     val revealed = char in viewModel.meteorRevealedCharacters
                     val hinted = char in viewModel.meteorHintedCharacters
                     val enabled = !viewModel.meteorRoundResolved && !revealed
-                    val key = UiKit.button(
-                        context,
-                        letter.toString(),
-                        when {
-                            revealed -> 0xFF398A71.toInt()
-                            hinted -> 0xFFFFC64D.toInt()
-                            else -> 0xFF3A456F.toInt()
-                        },
-                        UiKit.WHITE
-                    ) {
+                    val keyBackground = when {
+                        revealed -> UiKit.color(context, R.color.status_success_bg)
+                        hinted -> UiKit.color(context, R.color.status_warning_bg)
+                        else -> keyBg
+                    }
+                    val keyText = when {
+                        revealed -> UiKit.color(context, R.color.status_success_text)
+                        hinted -> UiKit.color(context, R.color.status_warning_text)
+                        else -> UiKit.WHITE
+                    }
+                    val key = UiKit.button(context, letter.toString(), keyBackground, keyText) {
                         viewModel.submitMeteorLetter(letter)
                         navigate("meteor")
                     }.apply {
                         isEnabled = enabled
                         alpha = if (enabled) 1f else 0.48f
                         setPadding(UiKit.dp(context, 2), UiKit.dp(context, 9), UiKit.dp(context, 2), UiKit.dp(context, 9))
+                        UiKit.applyRippleSurface(this, keyBackground, 0x22FFFFFF, 10)
                     }
                     addView(key, LinearLayout.LayoutParams(0, UiKit.dp(context, 45), 1f))
                 }
             })
         }
+
         if (viewModel.feedback.isNotBlank()) {
-            page.addView(UiKit.card(
-                context,
-                if (viewModel.meteorRoundWon) 0xFF28664F.toInt() else 0xFF343E67.toInt(),
-                12
-            ).apply {
-                addView(UiKit.text(context, viewModel.feedback, 13, UiKit.GOLD, true, Gravity.CENTER))
+            val feedbackBg = if (viewModel.meteorRoundWon) {
+                UiKit.color(context, R.color.status_success_bg)
+            } else {
+                UiKit.color(context, R.color.status_error_bg)
+            }
+            val feedbackText = if (viewModel.meteorRoundWon) {
+                UiKit.color(context, R.color.status_success_text)
+            } else {
+                UiKit.color(context, R.color.status_error_text)
+            }
+            page.addView(UiKit.card(context, feedbackBg, 12).apply {
+                addView(UiKit.text(context, viewModel.feedback, 13, feedbackText, true, Gravity.CENTER))
             })
         }
+
         if (viewModel.meteorRoundResolved) {
-            page.addView(UiKit.button(
-                context,
-                if (viewModel.meteorRoundWon) "Next wave  🚀" else "Next wave  ➜",
-                UiKit.GREEN,
-                UiKit.WHITE
-            ) {
-                viewModel.continueMeteorStage()
-                navigate("meteor")
-            })
+            page.addView(
+                UiKit.button(
+                    context,
+                    if (viewModel.meteorRoundWon) "Next wave 🚀" else "Next wave ➜",
+                    UiKit.GREEN,
+                    UiKit.WHITE
+                ) {
+                    viewModel.continueMeteorStage()
+                    navigate("meteor")
+                }
+            )
         }
     }
-    return UiKit.scrollContent(context, page)
+
+    return UiKit.scrollContent(context, page).apply {
+        setBackgroundColor(spaceBg)
+    }
 }
