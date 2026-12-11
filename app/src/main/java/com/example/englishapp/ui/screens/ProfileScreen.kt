@@ -80,11 +80,22 @@ fun ProfileScreen(context: Context, viewModel: MainViewModel, navigate: (String)
     stats.chunked(2).forEach { pair ->
         page.addView(UiKit.row(context, 10).apply {
             pair.forEach { stat ->
-                addView(UiKit.card(context, padding = 14).apply {
-                    addView(UiKit.text(context, stat.first, 26))
-                    addView(UiKit.text(context, stat.third, 20, UiKit.textPrimary(context), true))
-                    addView(UiKit.text(context, stat.second, 12, UiKit.textSecondary(context)))
-                }, LinearLayout.LayoutParams(0, UiKit.dp(context, 110), 1f))
+                addView(UiKit.card(context, padding = 10).apply {
+                    gravity = Gravity.CENTER
+                    addView(UiKit.text(context, stat.first, 24, gravity = Gravity.CENTER))
+                    addView(UiKit.text(context, stat.third, 20, UiKit.textPrimary(context), true, Gravity.CENTER))
+                    addView(UiKit.text(
+                        context,
+                        stat.second,
+                        11,
+                        UiKit.textSecondary(context),
+                        false,
+                        Gravity.CENTER
+                    ).apply {
+                        textAlignment = View.TEXT_ALIGNMENT_CENTER
+                        maxLines = 2
+                    })
+                }, LinearLayout.LayoutParams(0, UiKit.dp(context, 128), 1f))
             }
         })
     }
