@@ -285,7 +285,9 @@ export async function listUsers(request, response) {
   const { search, limit, offset } = parsePagination(request.query);
   const result = await query(
     `SELECT u.id, u.explorer_name, u.coins, u.stamina, u.experience,
-            u.trophy_points, u.created_at,
+            u.streak_days, u.words_learned,
+            COALESCE(u.is_locked, FALSE) AS is_locked,
+            u.created_at,
             COUNT(p.id)::int AS completed_levels
      FROM users u
      LEFT JOIN user_progress p ON p.user_id = u.id
@@ -298,6 +300,96 @@ export async function listUsers(request, response) {
     [search, limit, offset]
   );
   response.json({ users: result.rows, limit, offset });
+}
+
+export async function updateUser(request, response) {
+  const id = parseId(request.params.id);
+  const existingRes = await query(
+    `SELECT id, explorer_name, coins, experience, streak_days,
+            COALESCE(is_locked, FALSE) AS is_locked
+     FROM users
+     WHERE id = $1 AND deleted_at IS NULL AND COALESCE(role, 'player') <> 'admin'`,
+    [id]
+  );
+  if (!existingRes.rowCount) {
+    throw new HttpError(404, 'User not found.', 'user_not_found');
+  }
+  const existing = existingRes.rows[0];
+  const body = request.body ?? {};
+
+  const rawName = body.explorer_name ?? body.explorerName ?? body.username;
+  let explorerName = existing.explorer_name;
+  if (rawName !== undefined) {
+    const trimmed = typeof rawName === 'string' ? rawName.trim() : '';
+    if (trimmed.length < 2 || trimmed.length > 32 || !/^[\p{L}\p{N} _-]+$/u.test(trimmed)) {
+      throw validationError('Tên đăng nhập phải từ 2 đến 32 ký tự hợp lệ.');
+    }
+    explorerName = trimmed;
+  }
+  const normalizedName = explorerName.toLocaleLowerCase('en-US');
+
+  const rawPin = body.pin ?? body.newPassword ?? body.password;
+  let pinHash = null;
+  if (rawPin !== undefined && rawPin !== null && String(rawPin).trim() !== '') {
+    const pinStr = String(rawPin).trim();
+    if (!/^\d{4,12}$/.test(pinStr)) {
+      throw validationError('Mã PIN mới phải gồm 4 đến 12 chữ số.');
+    }
+    pinHash = await bcrypt.hash(pinStr, 12);
+  }
+
+  const coins = body.coins !== undefined
+    ? parseIntInRange(body.coins, { min: 0, max: 1_000_000_000, field: 'coins' })
+    : Number(existing.coins);
+
+  const rawXp = body.experience ?? body.xp;
+  const experience = rawXp !== undefined
+    ? parseIntInRange(rawXp, { min: 0, max: 1_000_000_000, field: 'experience' })
+    : Number(existing.experience);
+
+  const rawStreak = body.streak_days ?? body.streakDays ?? body.streak;
+  const streakDays = rawStreak !== undefined
+    ? parseIntInRange(rawStreak, { min: 0, max: 100_000, field: 'streak_days' })
+    : Number(existing.streak_days);
+
+  const rawLocked = body.is_locked ?? body.isLocked;
+  const isLocked = rawLocked !== undefined ? Boolean(rawLocked) : Boolean(existing.is_locked);
+
+  try {
+    const result = await query(
+      `UPDATE users
+       SET explorer_name = $2,
+           explorer_name_normalized = $3,
+           pin_hash = COALESCE($4, pin_hash),
+           coins = $5,
+           experience = $6,
+           streak_days = $7,
+           is_locked = $8,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, explorer_name, coins, stamina, experience, streak_days,
+                 words_learned, is_locked, created_at`,
+      [id, explorerName, normalizedName, pinHash, coins, experience, streakDays, isLocked]
+    );
+    response.json({ user: result.rows[0] });
+  } catch (error) {
+    if (error?.code === '23505') {
+      throw new HttpError(409, 'Tên đăng nhập đã được người chơi khác sử dụng.', 'duplicate_username');
+    }
+    throw error;
+  }
+}
+
+export async function deleteUser(request, response) {
+  const id = parseId(request.params.id);
+  const result = await query(
+    `DELETE FROM users WHERE id = $1 AND COALESCE(role, 'player') <> 'admin'`,
+    [id]
+  );
+  if (!result.rowCount) {
+    throw new HttpError(404, 'User not found.', 'user_not_found');
+  }
+  response.status(204).end();
 }
 
 export async function listVocabulary(request, response) {

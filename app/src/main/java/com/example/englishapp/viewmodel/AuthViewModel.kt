@@ -40,7 +40,13 @@ class AuthViewModel : ViewModel() {
                         saveSession(context, trimmedName, pin, token)
                         callback(null)
                     },
-                    onFailure = { callback(it.message ?: "Đăng nhập không thành công.") }
+                    onFailure = { error ->
+                        if (error is AuthRepository.AccountLockedException) {
+                            callback(ACCOUNT_LOCKED_SIGNAL)
+                        } else {
+                            callback(error.message ?: "Đăng nhập không thành công.")
+                        }
+                    }
                 )
             }
         }
@@ -77,6 +83,7 @@ class AuthViewModel : ViewModel() {
     }
 
     companion object {
+        const val ACCOUNT_LOCKED_SIGNAL = "ACCOUNT_LOCKED"
         private const val PREFERENCES = "kids_english_auth"
         private const val KEY_NAME = "explorer_name"
         private const val KEY_PIN = "explorer_pin"
