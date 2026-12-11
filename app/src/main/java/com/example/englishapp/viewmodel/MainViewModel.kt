@@ -570,7 +570,8 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.shuffled().mapIndexed { index, item ->
+                    val questionWords = vocabulary.take(READING_QUESTIONS_PER_LEVEL).shuffled()
+                    words = questionWords.mapIndexed { index, item ->
                         val distractors = vocabulary.asSequence()
                             .filter { it.wordEn != item.wordEn && it.meaningVi != item.meaningVi }
                             .map { it.meaningVi }
@@ -808,7 +809,8 @@ class MainViewModel : ViewModel() {
                 if (requestId != vocabularyRequestId) return@post
                 isVocabularyLoading = false
                 result.onSuccess { vocabulary ->
-                    words = vocabulary.shuffled().mapIndexed { index, item ->
+                    val questionWords = vocabulary.take(LISTENING_QUESTIONS_PER_LEVEL).shuffled()
+                    words = questionWords.mapIndexed { index, item ->
                         Word(
                             english = item.wordEn,
                             vietnamese = item.meaningVi,

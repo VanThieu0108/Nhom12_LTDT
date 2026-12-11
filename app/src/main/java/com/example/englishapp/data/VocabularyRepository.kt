@@ -128,7 +128,7 @@ object VocabularyRepository {
         if (level !in 1..50) throw IOException("Reading level must be between 1 and 50.")
         val offset = (level - 1) * READING_DIFFICULTY_STRIDE
         val response = request(
-            "/api/v1/vocabulary?limit=10&order=reading&offset=$offset"
+            "/api/v1/vocabulary?limit=50&order=reading&offset=$offset"
         )
         val rows = response.getJSONArray("data")
         val words = (0 until rows.length())
@@ -146,8 +146,8 @@ object VocabularyRepository {
             }
             .filter { it.wordEn.isNotBlank() && it.meaningVi.isNotBlank() }
             .distinctBy { it.wordEn.lowercase() }
-        if (words.size != 10) {
-            throw IOException("Reading level $level needs 10 unique words or phrases; received ${words.size}.")
+        if (words.size < 10) {
+            throw IOException("Reading level $level needs at least 10 unique words or phrases; received ${words.size}.")
         }
         return words
     }
@@ -209,7 +209,7 @@ object VocabularyRepository {
         if (level !in 1..50) throw IOException("Listening level phải nằm trong khoảng 1–50.")
         val offset = (level - 1) * LISTENING_DIFFICULTY_STRIDE
         val response = request(
-            "/api/v1/vocabulary?limit=10&order=listening&offset=$offset"
+            "/api/v1/vocabulary?limit=50&order=listening&offset=$offset"
         )
         val rows = response.getJSONArray("data")
         val words = (0 until rows.length())
@@ -227,8 +227,8 @@ object VocabularyRepository {
             }
             .filter { it.wordEn.isNotBlank() && it.meaningVi.isNotBlank() }
             .distinctBy { it.wordEn.lowercase() }
-        if (words.size != 10) {
-            throw IOException("Level $level cần đúng 10 từ/cụm từ nghe; backend hiện trả ${words.size}.")
+        if (words.size < 10) {
+            throw IOException("Level $level cần ít nhất 10 từ/cụm từ nghe; backend hiện trả ${words.size}.")
         }
         return words
     }
