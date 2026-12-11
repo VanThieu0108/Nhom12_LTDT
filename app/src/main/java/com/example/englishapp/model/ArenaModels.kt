@@ -35,21 +35,34 @@ data class MinigameScoreResult(
     val isNewHighScore: Boolean
 )
 
+enum class LeaderboardCategory(
+    val key: String,
+    val label: String,
+    val icon: String,
+    val unit: String
+) {
+    STREAK("streak", "Chuỗi học", "🔥", "Ngày"),
+    XP("xp", "Kinh nghiệm", "⚡", "XP"),
+    WORDS("words", "Từ vựng", "📚", "Từ")
+}
+
 data class LeaderboardPlayer(
     val id: String,
     val explorerName: String,
-    val level: Int,
-    val experience: Int,
-    val trophyPoints: Int,
-    val wordsLearned: Int,
-    val streakDays: Int,
-    val rank: Int
+    val avatarUrl: String? = null,
+    val value: Int = 0,
+    val rank: Int,
+    val level: Int = 1,
+    val experience: Int = 0,
+    val trophyPoints: Int = 0,
+    val wordsLearned: Int = 0,
+    val streakDays: Int = 0
 )
 
 data class LeaderboardSnapshot(
-    val players: List<LeaderboardPlayer>,
-    val myRank: Int?,
-    val myTrophyPoints: Int?
+    val category: LeaderboardCategory,
+    val topUsers: List<LeaderboardPlayer>,
+    val currentUserRank: LeaderboardPlayer?
 )
 
 data class BattleQuestion(
