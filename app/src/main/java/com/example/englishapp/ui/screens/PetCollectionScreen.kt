@@ -344,10 +344,12 @@ private fun updateUiKitProgressBar(bar: LinearLayout, fraction: Float) {
         }
     }
 }
-
+private var hasSyncedPetsThisSession = false
 fun PetCollectionScreen(context: Context, viewModel: MainViewModel, navigate: (String) -> Unit): View {
-    viewModel.refreshPetStateOnOpen()
-
+    if (!hasSyncedPetsThisSession && !viewModel.isPetLoading) {
+        hasSyncedPetsThisSession = true
+        viewModel.refreshPetStateOnOpen()
+    }
     val padH = UiKit.dimen(context, R.dimen.space_lg)
     val mainPage = UiKit.column(context, 0).apply {
         setPadding(padH, UiKit.dimen(context, R.dimen.space_md), padH, UiKit.dp(context, 32))
