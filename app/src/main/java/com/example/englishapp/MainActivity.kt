@@ -17,4 +17,15 @@ class MainActivity : AppCompatActivity(), MainActivityNavigation {
         appNavigation = AppNavigation(this)
         appNavigation.start()
     }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7001) {
+            appNavigation.navigateTo(AppNavigation.ROUTE_SPEAKING)
+        }
+    }
 }
