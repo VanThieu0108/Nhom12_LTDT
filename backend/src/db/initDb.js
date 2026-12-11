@@ -296,6 +296,26 @@ CREATE TABLE IF NOT EXISTS battle_matches (
 
 CREATE INDEX IF NOT EXISTS battle_matches_user_created_idx ON battle_matches(user_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS coop_rooms (
+  id SERIAL PRIMARY KEY,
+  room_code VARCHAR(6) UNIQUE NOT NULL,
+  host_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  guest_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  boss_max_hp INTEGER NOT NULL DEFAULT 300 CHECK (boss_max_hp > 0),
+  boss_current_hp INTEGER NOT NULL DEFAULT 300 CHECK (boss_current_hp >= 0),
+  shared_score INTEGER NOT NULL DEFAULT 0 CHECK (shared_score >= 0),
+  combo_count INTEGER NOT NULL DEFAULT 0 CHECK (combo_count >= 0),
+  assist_word_id UUID REFERENCES vocabulary_words(id) ON DELETE SET NULL,
+  assist_from_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'playing', 'victory')),
+  reward_claimed_host BOOLEAN NOT NULL DEFAULT FALSE,
+  reward_claimed_guest BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS coop_rooms_code_idx ON coop_rooms(room_code);
+
 CREATE TABLE IF NOT EXISTS app_seeds (
   name TEXT PRIMARY KEY,
   applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

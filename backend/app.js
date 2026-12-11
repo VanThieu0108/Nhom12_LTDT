@@ -13,6 +13,7 @@ import minigameRoutes from './src/routes/minigame.routes.js';
 import petRoutes from './src/routes/pet.routes.js';
 import leaderboardRoutes from './src/routes/leaderboard.routes.js';
 import battleRoutes from './src/routes/battle.routes.js';
+import coopRoutes from './src/routes/coop.routes.js';
 import adminRoutes from './src/routes/admin.routes.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 import { asyncHandler } from './src/utils/asyncHandler.js';
@@ -81,6 +82,7 @@ export function createApp() {
   app.use('/api/v1/pets', petRoutes);
   app.use('/api/v1/leaderboard', leaderboardRoutes);
   app.use('/api/v1/battles', battleRoutes);
+  app.use('/api/v1/coop', coopRoutes);
   app.use('/api/admin', adminRoutes);
 
   app.use(notFoundHandler);

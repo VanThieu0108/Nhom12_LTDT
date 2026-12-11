@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import com.example.englishapp.data.ApiClient
 import com.example.englishapp.data.ArenaRepository
+import com.example.englishapp.data.CoopRepository
 import com.example.englishapp.data.MinigameRepository
 import com.example.englishapp.data.PetImageLoader
 import com.example.englishapp.data.PetRepository
@@ -377,6 +378,15 @@ class MainViewModel : ViewModel() {
     var isBattleLoading = false
         private set
     var battleError: String? = null
+        private set
+
+    var coopRoom: com.example.englishapp.model.CoopRoom? = null
+        private set
+    var isCoopLoading = false
+        private set
+    var coopError: String? = null
+        private set
+    var coopActionMessage: String? = null
         private set
 
     fun updateExplorerName(name: String) {
@@ -1819,6 +1829,9 @@ class MainViewModel : ViewModel() {
         latestBattleResult = null
         lastCompletedProgressResult = null
         battleError = null
+        coopRoom = null
+        coopError = null
+        coopActionMessage = null
         leaderboardError = null
         petErrorMessage = null
         activeIncubators = emptyList()
@@ -2089,6 +2102,143 @@ class MainViewModel : ViewModel() {
                 notifyVocabularyChanged()
             }
         }
+    }
+
+    fun createCoopRoom() {
+        if (!ApiClient.hasToken()) {
+            coopError = "Vui lòng đăng nhập để tạo phòng Giải cứu."
+            notifyVocabularyChanged()
+            return
+        }
+        if (isCoopLoading) return
+        isCoopLoading = true
+        coopError = null
+        coopActionMessage = null
+        notifyVocabularyChanged()
+        CoopRepository.createRoom { result ->
+            Handler(Looper.getMainLooper()).post {
+                isCoopLoading = false
+                result.onSuccess { room ->
+                    coopRoom = room
+                    coopActionMessage = "Đã tạo phòng ${room.roomCode}! Hãy gửi mã cho bạn cùng chơi."
+                }.onFailure { error ->
+                    coopError = error.message ?: "Không thể tạo phòng lúc này."
+                }
+                notifyVocabularyChanged()
+            }
+        }
+    }
+
+    fun joinCoopRoom(roomCode: String) {
+        if (!ApiClient.hasToken()) {
+            coopError = "Vui lòng đăng nhập để tham gia phòng."
+            notifyVocabularyChanged()
+            return
+        }
+        val cleaned = roomCode.trim()
+        if (cleaned.length < 4) {
+            coopError = "Vui lòng nhập mã phòng 4 chữ số."
+            notifyVocabularyChanged()
+            return
+        }
+        if (isCoopLoading) return
+        isCoopLoading = true
+        coopError = null
+        coopActionMessage = null
+        notifyVocabularyChanged()
+        CoopRepository.joinRoom(cleaned) { result ->
+            Handler(Looper.getMainLooper()).post {
+                isCoopLoading = false
+                result.onSuccess { room ->
+                    coopRoom = room
+                    coopActionMessage = "Đã vào phòng ${room.roomCode}! Cùng chiến đấu nào!"
+                }.onFailure { error ->
+                    coopError = error.message ?: "Không thể tham gia phòng."
+                }
+                notifyVocabularyChanged()
+            }
+        }
+    }
+
+    fun refreshCoopRoom() {
+        val code = coopRoom?.roomCode ?: return
+        if (!ApiClient.hasToken()) return
+        CoopRepository.getRoom(code) { result ->
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess { room ->
+                    if (room != coopRoom) {
+                        coopRoom = room
+                        notifyVocabularyChanged()
+                    }
+                }
+            }
+        }
+    }
+
+    fun attackCoopBoss(isAssistAnswer: Boolean) {
+        val code = coopRoom?.roomCode ?: return
+        if (!ApiClient.hasToken()) return
+        CoopRepository.attackBoss(code, isAssistAnswer) { result ->
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess { attack ->
+                    coopRoom = attack.room
+                    coopError = null
+                    coopActionMessage = if (isAssistAnswer) {
+                        "⚡ Giải cứu thành công! Gây ${attack.damage} sát thương (+${attack.scoreAdded} điểm)!"
+                    } else {
+                        "⚔️ Chính xác! Gây ${attack.damage} sát thương (+${attack.scoreAdded} điểm)!"
+                    }
+                }.onFailure { error ->
+                    coopError = error.message
+                }
+                notifyVocabularyChanged()
+            }
+        }
+    }
+
+    fun requestCoopAssist(wordEn: String) {
+        val code = coopRoom?.roomCode ?: return
+        if (!ApiClient.hasToken()) return
+        CoopRepository.requestAssist(code, wordEn) { result ->
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess { room ->
+                    coopRoom = room
+                    coopError = null
+                    coopActionMessage = "🆘 Đã gửi câu hỏi \"$wordEn\" nhờ đồng đội giải cứu!"
+                }.onFailure { error ->
+                    coopError = error.message
+                }
+                notifyVocabularyChanged()
+            }
+        }
+    }
+
+    fun claimCoopReward(onFinished: () -> Unit = {}) {
+        val code = coopRoom?.roomCode ?: return
+        if (!ApiClient.hasToken() || isCoopLoading) return
+        isCoopLoading = true
+        coopError = null
+        CoopRepository.claimReward(code) { result ->
+            Handler(Looper.getMainLooper()).post {
+                isCoopLoading = false
+                result.onSuccess { claim ->
+                    claim.user?.let { user = it }
+                    coopRoom = null
+                    coopActionMessage = "🎁 Đã nhận +${claim.coinsEarned} Xu và +${claim.xpEarned} XP!"
+                    onFinished()
+                }.onFailure { error ->
+                    coopError = error.message ?: "Không thể nhận thưởng."
+                }
+                notifyVocabularyChanged()
+            }
+        }
+    }
+
+    fun leaveCoopRoom() {
+        coopRoom = null
+        coopError = null
+        coopActionMessage = null
+        notifyVocabularyChanged()
     }
 
     companion object {

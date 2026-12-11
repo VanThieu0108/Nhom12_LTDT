@@ -11,7 +11,7 @@
     <item
         android:id="@+id/nav_trophies"
         android:icon="@drawable/ic_nav_trophies"
-        android:title="Trophies" />
+        android:title="Giải cứu" />
     <item
         android:id="@+id/nav_profile"
         android:icon="@drawable/ic_nav_profile"
