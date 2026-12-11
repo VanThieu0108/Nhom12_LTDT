@@ -5,6 +5,10 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import com.example.englishapp.R
+import com.example.englishapp.ui.CompletionPopup
+import com.example.englishapp.ui.CompletionPopupAction
+import com.example.englishapp.ui.CompletionPopupConfig
+import com.example.englishapp.ui.RewardStat
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -161,5 +165,70 @@ fun BattleScreen(context: Context, viewModel: MainViewModel, navigate: (String) 
             navigate("trophies")
         }
     )
-    return UiKit.scrollContent(context, page)
+    val rootScroll = UiKit.scrollContent(context, page)
+    if (!viewModel.isBattleLoading && viewModel.battleError.isNullOrBlank() && match != null) {
+        val badgeIcon = when (match.result) {
+            "win" -> "🏆"
+            "draw" -> "🤝"
+            else -> "⚔️"
+        }
+        val title = when (match.result) {
+            "win" -> "Chiến thắng rực rỡ!"
+            "draw" -> "Trận đấu bất phân thắng bại!"
+            else -> "Hoàn thành trận đấu!"
+        }
+        CompletionPopup.attach(
+            rootScroll,
+            context,
+            CompletionPopupConfig(
+                key = "battle:${match.matchId}",
+                badgeIcon = badgeIcon,
+                title = title,
+                subtitle = "${match.playerName} (${match.playerScore} điểm)  —  ${match.opponentName} (${match.opponentScore} điểm)",
+                accentStartColor = UiKit.color(context, R.color.zone_purple),
+                accentEndColor = UiKit.color(context, R.color.zone_purple_end),
+                rewards = listOf(
+                    RewardStat(
+                        "🪙",
+                        "Xu thưởng",
+                        "+${match.coinsReward} Xu",
+                        CompletionPopup.TILE_GOLD_BG,
+                        CompletionPopup.TILE_GOLD_TEXT
+                    ),
+                    RewardStat(
+                        "⚡",
+                        "Kinh nghiệm",
+                        "+${match.experienceReward} XP",
+                        CompletionPopup.TILE_PURPLE_BG,
+                        CompletionPopup.TILE_PURPLE_TEXT
+                    ),
+                    RewardStat(
+                        "🏆",
+                        "Điểm cúp",
+                        "+${match.trophyReward} Cúp",
+                        CompletionPopup.TILE_BLUE_BG,
+                        CompletionPopup.TILE_BLUE_TEXT
+                    )
+                ),
+                note = "Tổng xu: ${viewModel.user.coins} 🪙  ·  Tổng cúp: ${viewModel.user.trophyPoints} 🏆",
+                primaryAction = CompletionPopupAction(
+                    label = "Chơi tiếp trận mới ⚔️",
+                    startColor = UiKit.color(context, R.color.zone_purple),
+                    endColor = UiKit.color(context, R.color.zone_purple_end),
+                    textColor = Color.WHITE
+                ) {
+                    viewModel.triggerQuickMatch()
+                },
+                secondaryAction = CompletionPopupAction(
+                    label = "Quay về",
+                    startColor = UiKit.color(context, R.color.brand_gold),
+                    endColor = UiKit.color(context, R.color.brand_gold_end),
+                    isSecondary = true
+                ) {
+                    navigate("trophies")
+                }
+            )
+        )
+    }
+    return rootScroll
 }

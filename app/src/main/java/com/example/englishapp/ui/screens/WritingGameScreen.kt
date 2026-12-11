@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import com.example.englishapp.R
+import com.example.englishapp.ui.CompletionPopup
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -75,7 +76,37 @@ fun WritingGameScreen(context: Context, viewModel: MainViewModel, navigate: (Str
                 navigate("writing")
             }
         })
-        return UiKit.scrollContent(context, page)
+        val rootScroll = UiKit.scrollContent(context, page)
+        val level = viewModel.writingAttemptLevel
+        val reward = viewModel.lastCompletedProgressResult
+            ?.takeIf { it.zone == "writing" && it.level == level }
+        CompletionPopup.attachLessonCompletion(
+            hostView = rootScroll,
+            context = context,
+            zoneKey = "writing",
+            zoneTitle = "Writing",
+            level = level,
+            maxLevel = MainViewModel.WRITING_LEVEL_COUNT,
+            unlockedLevel = viewModel.unlockedWritingLevel,
+            correctCount = viewModel.writingCorrectCount,
+            totalQuestions = MainViewModel.WRITING_QUESTIONS_PER_LEVEL,
+            requiredCorrect = MainViewModel.WRITING_REQUIRED_CORRECT,
+            passed = passed,
+            pointsPerCorrect = 15,
+            reward = reward,
+            accentStartColor = UiKit.color(context, R.color.zone_purple),
+            accentEndColor = UiKit.color(context, R.color.zone_purple_end),
+            onContinueNext = {
+                viewModel.selectWritingLevel(viewModel.unlockedWritingLevel)
+                navigate("map:Writing")
+            },
+            onRetry = {
+                viewModel.startWritingLesson(level)
+                navigate("writing")
+            },
+            onBackToMap = { navigate("map:Writing") }
+        )
+        return rootScroll
     }
 
     page.addView(

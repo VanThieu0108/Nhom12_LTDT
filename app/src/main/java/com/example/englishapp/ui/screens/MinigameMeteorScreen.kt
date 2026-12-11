@@ -15,6 +15,10 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.englishapp.R
+import com.example.englishapp.ui.CompletionPopup
+import com.example.englishapp.ui.CompletionPopupAction
+import com.example.englishapp.ui.CompletionPopupConfig
+import com.example.englishapp.ui.RewardStat
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -922,7 +926,180 @@ fun MinigameMeteorScreen(context: Context, viewModel: MainViewModel, navigate: (
         }
     }
 
-    return UiKit.scrollContent(context, page).apply {
+    val rootScroll = UiKit.scrollContent(context, page).apply {
         setBackgroundColor(spaceBg)
     }
+
+    when {
+        viewModel.isMeteorGameOver -> {
+            val exhausted = viewModel.meteorVocabularyExhausted
+            val wavesCleared = (viewModel.meteorStage - if (exhausted) 0 else 1).coerceAtLeast(0)
+            CompletionPopup.attach(
+                rootScroll,
+                context,
+                CompletionPopupConfig(
+                    key = "meteor:gameover:${viewModel.meteorStage}:${viewModel.meteorRunScore}",
+                    badgeIcon = if (exhausted) "🏆" else "💥",
+                    title = if (exhausted) "Hoàn thành xuất sắc!" else "Kết thúc ván chơi!",
+                    subtitle = if (exhausted) {
+                        "Bạn đã chinh phục toàn bộ từ vựng!"
+                    } else {
+                        "Thiên thạch đã chạm Trái Đất ở Wave ${viewModel.meteorStage}"
+                    },
+                    accentStartColor = UiKit.color(context, R.color.zone_purple),
+                    accentEndColor = UiKit.color(context, R.color.zone_purple_end),
+                    rewards = listOf(
+                        RewardStat(
+                            "⭐",
+                            "Tổng điểm",
+                            "${viewModel.meteorRunScore} Điểm",
+                            CompletionPopup.TILE_GOLD_BG,
+                            CompletionPopup.TILE_GOLD_TEXT
+                        ),
+                        RewardStat(
+                            "⚡",
+                            "Kinh nghiệm",
+                            "+20 XP",
+                            CompletionPopup.TILE_PURPLE_BG,
+                            CompletionPopup.TILE_PURPLE_TEXT
+                        ),
+                        RewardStat(
+                            "🚀",
+                            "Wave đã qua",
+                            "$wavesCleared Wave",
+                            CompletionPopup.TILE_BLUE_BG,
+                            CompletionPopup.TILE_BLUE_TEXT
+                        )
+                    ),
+                    primaryAction = CompletionPopupAction(
+                        label = "Chơi lại 🔁",
+                        startColor = UiKit.color(context, R.color.zone_purple),
+                        endColor = UiKit.color(context, R.color.zone_purple_end),
+                        textColor = UiKit.WHITE
+                    ) {
+                        viewModel.resetMeteorGame()
+                        navigate("meteor")
+                    },
+                    secondaryAction = CompletionPopupAction(
+                        label = "Quay về",
+                        startColor = UiKit.color(context, R.color.zone_blue),
+                        endColor = UiKit.color(context, R.color.zone_blue_end),
+                        isSecondary = true
+                    ) {
+                        viewModel.saveMeteorProgressOnExit()
+                        navigate("arcade")
+                    }
+                )
+            )
+        }
+
+        viewModel.meteorRoundResolved && viewModel.meteorRoundWon -> {
+            CompletionPopup.attach(
+                rootScroll,
+                context,
+                CompletionPopupConfig(
+                    key = "meteor:wave:${viewModel.meteorStage}:won:${viewModel.meteorRunScore}",
+                    badgeIcon = "🚀",
+                    title = "Chúc mừng qua màn!",
+                    subtitle = "Phá hủy thiên thạch Wave ${viewModel.meteorStage} · Độ khó ${viewModel.meteorDifficulty}",
+                    accentStartColor = UiKit.color(context, R.color.zone_green),
+                    accentEndColor = UiKit.color(context, R.color.zone_green_end),
+                    rewards = listOf(
+                        RewardStat(
+                            "🪙",
+                            "Xu thưởng",
+                            "+${viewModel.meteorLastWaveCoins} Xu",
+                            CompletionPopup.TILE_GOLD_BG,
+                            CompletionPopup.TILE_GOLD_TEXT
+                        ),
+                        RewardStat(
+                            "⭐",
+                            "Điểm Wave",
+                            "+${viewModel.meteorLastWavePoints} Điểm",
+                            CompletionPopup.TILE_BLUE_BG,
+                            CompletionPopup.TILE_BLUE_TEXT
+                        ),
+                        RewardStat(
+                            "🏆",
+                            "Tổng điểm",
+                            "${viewModel.meteorRunScore} Điểm",
+                            CompletionPopup.TILE_GREEN_BG,
+                            CompletionPopup.TILE_GREEN_TEXT
+                        )
+                    ),
+                    note = viewModel.meteorRewardMessage.takeIf { it.isNotBlank() },
+                    primaryAction = CompletionPopupAction(
+                        label = "Chơi tiếp (Wave ${viewModel.meteorStage + 1}) 🚀",
+                        startColor = UiKit.color(context, R.color.zone_green),
+                        endColor = UiKit.color(context, R.color.zone_green_end),
+                        textColor = UiKit.WHITE
+                    ) {
+                        viewModel.continueMeteorStage()
+                        navigate("meteor")
+                    },
+                    secondaryAction = CompletionPopupAction(
+                        label = "Quay về",
+                        startColor = UiKit.color(context, R.color.zone_blue),
+                        endColor = UiKit.color(context, R.color.zone_blue_end),
+                        isSecondary = true
+                    ) {
+                        viewModel.saveMeteorProgressOnExit()
+                        navigate("arcade")
+                    }
+                )
+            )
+        }
+
+        viewModel.meteorRoundResolved -> {
+            CompletionPopup.attach(
+                rootScroll,
+                context,
+                CompletionPopupConfig(
+                    key = "meteor:wave:${viewModel.meteorStage}:shield",
+                    badgeIcon = "🛡",
+                    title = "Lá chắn đã cứu bạn!",
+                    subtitle = "Wave ${viewModel.meteorStage} · Còn ${viewModel.meteorShieldCharges} lá chắn",
+                    accentStartColor = UiKit.color(context, R.color.zone_blue),
+                    accentEndColor = UiKit.color(context, R.color.zone_blue_end),
+                    rewards = listOf(
+                        RewardStat(
+                            "⭐",
+                            "Tổng điểm",
+                            "${viewModel.meteorRunScore} Điểm",
+                            CompletionPopup.TILE_GOLD_BG,
+                            CompletionPopup.TILE_GOLD_TEXT
+                        ),
+                        RewardStat(
+                            "❤️",
+                            "Mạng còn lại",
+                            "${viewModel.hearts}/3",
+                            CompletionPopup.TILE_GREEN_BG,
+                            CompletionPopup.TILE_GREEN_TEXT
+                        )
+                    ),
+                    note = viewModel.feedback.takeIf { it.isNotBlank() },
+                    primaryAction = CompletionPopupAction(
+                        label = "Chơi tiếp ➜",
+                        startColor = UiKit.color(context, R.color.zone_green),
+                        endColor = UiKit.color(context, R.color.zone_green_end),
+                        textColor = UiKit.WHITE
+                    ) {
+                        viewModel.continueMeteorStage()
+                        navigate("meteor")
+                    },
+                    secondaryAction = CompletionPopupAction(
+                        label = "Quay về",
+                        startColor = UiKit.color(context, R.color.zone_blue),
+                        endColor = UiKit.color(context, R.color.zone_blue_end),
+                        isSecondary = true
+                    ) {
+                        viewModel.saveMeteorProgressOnExit()
+                        navigate("arcade")
+                    }
+                )
+            )
+        }
+    }
+
+    return rootScroll
 }

@@ -7,6 +7,10 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.example.englishapp.R
+import com.example.englishapp.ui.CompletionPopup
+import com.example.englishapp.ui.CompletionPopupAction
+import com.example.englishapp.ui.CompletionPopupConfig
+import com.example.englishapp.ui.RewardStat
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -131,7 +135,78 @@ fun MinigameMatchScreen(context: Context, viewModel: MainViewModel, navigate: (S
             navigate("match")
         })
     }
-    return UiKit.scrollContent(context, page)
+    val rootScroll = UiKit.scrollContent(context, page)
+    if (viewModel.matchStagePassed) {
+        val reward = viewModel.lastCompletedProgressResult
+            ?.takeIf { it.zone == "match" && it.level == viewModel.matchGameLevel }
+        val coinsEarned = reward?.coinsEarned ?: (MainViewModel.MATCH_PAIR_COUNT * 3)
+        val xpOrPointsValue = if (reward != null) {
+            "+${reward.xpEarned} XP"
+        } else {
+            "+${MainViewModel.MATCH_PAIR_COUNT * 10} Điểm"
+        }
+        val xpOrPointsLabel = if (reward != null) "Kinh nghiệm" else "Điểm thưởng"
+        val allDone = viewModel.matchGameLevel >= MainViewModel.MATCH_LEVEL_COUNT
+
+        CompletionPopup.attach(
+            rootScroll,
+            context,
+            CompletionPopupConfig(
+                key = "match:${viewModel.matchGameLevel}:passed",
+                badgeIcon = if (allDone) "🏆" else "🎉",
+                title = if (allDone) "Hoàn thành xuất sắc!" else "Chúc mừng qua màn!",
+                subtitle = "Word Match · Level ${viewModel.matchGameLevel} / ${MainViewModel.MATCH_LEVEL_COUNT}",
+                accentStartColor = UiKit.color(context, R.color.zone_blue),
+                accentEndColor = UiKit.color(context, R.color.zone_blue_end),
+                rewards = listOf(
+                    RewardStat(
+                        "🪙",
+                        "Xu thưởng",
+                        "+$coinsEarned Xu",
+                        CompletionPopup.TILE_GOLD_BG,
+                        CompletionPopup.TILE_GOLD_TEXT
+                    ),
+                    RewardStat(
+                        "⚡",
+                        xpOrPointsLabel,
+                        xpOrPointsValue,
+                        CompletionPopup.TILE_PURPLE_BG,
+                        CompletionPopup.TILE_PURPLE_TEXT
+                    ),
+                    RewardStat(
+                        "🧩",
+                        "Ghép cặp đúng",
+                        "${MainViewModel.MATCH_PAIR_COUNT}/${MainViewModel.MATCH_PAIR_COUNT} cặp",
+                        CompletionPopup.TILE_GREEN_BG,
+                        CompletionPopup.TILE_GREEN_TEXT
+                    )
+                ),
+                note = if (allDone) {
+                    "🎊 Bạn đã hoàn thành tất cả 50 màn Word Match!"
+                } else {
+                    "⭐ Đã mở khóa Level ${viewModel.unlockedMatchLevel}!"
+                },
+                primaryAction = CompletionPopupAction(
+                    label = if (!allDone) "Chơi tiếp  →" else "Quay về bản đồ",
+                    startColor = UiKit.color(context, R.color.brand_gold),
+                    endColor = UiKit.color(context, R.color.brand_gold_end),
+                    textColor = UiKit.color(context, R.color.on_brand_gold)
+                ) {
+                    navigate("match-levels")
+                },
+                secondaryAction = CompletionPopupAction(
+                    label = "Chơi lại màn này",
+                    startColor = UiKit.color(context, R.color.zone_purple),
+                    endColor = UiKit.color(context, R.color.zone_purple_end),
+                    isSecondary = true
+                ) {
+                    viewModel.replayMatchStage()
+                    navigate("match")
+                }
+            )
+        )
+    }
+    return rootScroll
 }
 
 private fun addMatchBoard(

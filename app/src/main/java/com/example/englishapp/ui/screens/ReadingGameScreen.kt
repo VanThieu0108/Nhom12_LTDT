@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import com.example.englishapp.R
+import com.example.englishapp.ui.CompletionPopup
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 import kotlin.random.Random
@@ -75,7 +76,37 @@ fun ReadingGameScreen(context: Context, viewModel: MainViewModel, navigate: (Str
                 navigate("reading")
             }
         })
-        return UiKit.scrollContent(context, page)
+        val rootScroll = UiKit.scrollContent(context, page)
+        val level = viewModel.selectedReadingLevel
+        val reward = viewModel.lastCompletedProgressResult
+            ?.takeIf { it.zone == "reading" && it.level == level }
+        CompletionPopup.attachLessonCompletion(
+            hostView = rootScroll,
+            context = context,
+            zoneKey = "reading",
+            zoneTitle = "Reading",
+            level = level,
+            maxLevel = MainViewModel.READING_LEVEL_COUNT,
+            unlockedLevel = viewModel.unlockedReadingLevel,
+            correctCount = viewModel.readingCorrectCount,
+            totalQuestions = MainViewModel.READING_QUESTIONS_PER_LEVEL,
+            requiredCorrect = MainViewModel.READING_REQUIRED_CORRECT,
+            passed = passed,
+            pointsPerCorrect = 10,
+            reward = reward,
+            accentStartColor = UiKit.color(context, R.color.zone_orange),
+            accentEndColor = UiKit.color(context, R.color.zone_orange_end),
+            onContinueNext = {
+                viewModel.selectReadingLevel(viewModel.unlockedReadingLevel)
+                navigate("map:Reading")
+            },
+            onRetry = {
+                viewModel.startReadingLesson()
+                navigate("reading")
+            },
+            onBackToMap = { navigate("map:Reading") }
+        )
+        return rootScroll
     }
 
     page.addView(

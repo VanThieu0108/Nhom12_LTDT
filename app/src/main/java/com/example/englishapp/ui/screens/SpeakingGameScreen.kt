@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.englishapp.R
 import com.example.englishapp.speech.SpeechScorer
+import com.example.englishapp.ui.CompletionPopup
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 
@@ -529,5 +530,37 @@ fun SpeakingGameScreen(context: Context, viewModel: MainViewModel, navigate: (St
             page.addView(UiKit.text(context, viewModel.vocabularyMessage, 11, UiKit.textMuted(context), gravity = Gravity.CENTER))
         }
     }
-    return UiKit.scrollContent(context, page)
+    val rootScroll = UiKit.scrollContent(context, page)
+    if (viewModel.isSpeakingLessonReady && viewModel.isSpeakingLessonComplete) {
+        val level = viewModel.selectedSpeakingLevel
+        val reward = viewModel.lastCompletedProgressResult
+            ?.takeIf { it.zone == "speaking" && it.level == level }
+        CompletionPopup.attachLessonCompletion(
+            hostView = rootScroll,
+            context = context,
+            zoneKey = "speaking",
+            zoneTitle = "Speaking",
+            level = level,
+            maxLevel = MainViewModel.SPEAKING_LEVEL_COUNT,
+            unlockedLevel = viewModel.unlockedSpeakingLevel,
+            correctCount = viewModel.speakingCorrectCount,
+            totalQuestions = MainViewModel.SPEAKING_QUESTIONS_PER_LEVEL,
+            requiredCorrect = MainViewModel.SPEAKING_REQUIRED_CORRECT,
+            passed = viewModel.wasSpeakingAttemptPassed,
+            pointsPerCorrect = 10,
+            reward = reward,
+            accentStartColor = UiKit.color(context, R.color.zone_green),
+            accentEndColor = UiKit.color(context, R.color.zone_green_end),
+            onContinueNext = {
+                viewModel.selectSpeakingLevel(viewModel.unlockedSpeakingLevel)
+                navigate("map:Speaking")
+            },
+            onRetry = {
+                viewModel.startSpeakingLesson()
+                navigate("speaking")
+            },
+            onBackToMap = { navigate("map:Speaking") }
+        )
+    }
+    return rootScroll
 }

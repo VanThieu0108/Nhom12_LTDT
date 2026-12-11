@@ -136,6 +136,10 @@ class MainViewModel : ViewModel() {
         private set
     var meteorRunScore = 0
         private set
+    var meteorLastWavePoints = 0
+        private set
+    var meteorLastWaveCoins = 0
+        private set
     var meteorRewardMessage = ""
         private set
     var meteorShieldCharges = 0
@@ -180,6 +184,8 @@ class MainViewModel : ViewModel() {
     var feedback = ""
         private set
     var lastGameScore: GameScore? = null
+        private set
+    var lastCompletedProgressResult: com.example.englishapp.model.CompleteProgressResult? = null
         private set
     val currentWord get() = words[activeWordIndex]
     var availableVocabularyLevels = listOf(1)
@@ -434,6 +440,7 @@ class MainViewModel : ViewModel() {
         speakingCorrectCount = 0
         activeWordIndex = 0
         feedback = ""
+        lastCompletedProgressResult = null
         vocabularyMessage = "Loading Speaking level $level..."
         notifyVocabularyChanged()
 
@@ -554,6 +561,7 @@ class MainViewModel : ViewModel() {
         activeWordIndex = 0
         selectedAnswer = null
         feedback = ""
+        lastCompletedProgressResult = null
         vocabularyMessage = "Loading Reading level $level..."
         notifyVocabularyChanged()
 
@@ -685,6 +693,7 @@ class MainViewModel : ViewModel() {
         selectedLetterIndices = emptyList()
         spellingCorrect = false
         feedback = ""
+        lastCompletedProgressResult = null
         vocabularyMessage = "Loading Writing level $level..."
         notifyVocabularyChanged()
 
@@ -790,6 +799,7 @@ class MainViewModel : ViewModel() {
         activeWordIndex = 0
         selectedAnswer = null
         feedback = ""
+        lastCompletedProgressResult = null
         vocabularyMessage = "Loading Listening level $level..."
         notifyVocabularyChanged()
 
@@ -1013,6 +1023,7 @@ class MainViewModel : ViewModel() {
         matchStageLoadedFor = null
         isMatchLoading = true
         matchStagePassed = false
+        lastCompletedProgressResult = null
         matchSelection = null
         matchWrongSelections = emptySet()
         matchedWords = mutableSetOf()
@@ -1495,6 +1506,8 @@ class MainViewModel : ViewModel() {
         meteorHintedLetters = mutableSetOf()
         meteorHintCharges = maxOf(meteorHintCharges, 1)
         meteorCracks = 0
+        meteorLastWavePoints = 0
+        meteorLastWaveCoins = 0
         meteorUsedWords.add(meteorCurrentWord.english.lowercase())
         feedback = ""
         notifyVocabularyChanged()
@@ -1577,9 +1590,10 @@ class MainViewModel : ViewModel() {
             meteorRoundResolved = true
             meteorRoundWon = true
             val points = 20 * meteorDifficulty
+            var waveCoins = 10 + meteorDifficulty
             score += points
             meteorRunScore += points
-            user = user.copy(coins = user.coins + 10 + meteorDifficulty)
+            user = user.copy(coins = user.coins + waveCoins)
             feedback = "Meteor destroyed! +$points points · +${10 + meteorDifficulty} coins 💥"
             meteorRewardMessage = when (Random.nextInt(3)) {
                 0 -> {
@@ -1602,11 +1616,13 @@ class MainViewModel : ViewModel() {
                             if (hearts > previousHearts) "💚 Repair kit! +1 heart."
                             else {
                                 user = user.copy(coins = user.coins + 15)
+                                waveCoins += 15
                                 "💚 Repair kit converted to +15 coins (hearts are full)."
                             }
                         }
                         else -> {
                             user = user.copy(coins = user.coins + 25)
+                            waveCoins += 25
                             "✨ Star cache! Bonus +25 coins."
                         }
                     }
@@ -1615,8 +1631,11 @@ class MainViewModel : ViewModel() {
             feedback += " · $meteorRewardMessage"
             if (meteorStage % METEOR_STAGE_MILESTONE_INTERVAL == 0) {
                 user = user.copy(coins = user.coins + METEOR_STAGE_BONUS_COINS)
+                waveCoins += METEOR_STAGE_BONUS_COINS
                 feedback += " · Wave milestone bonus +$METEOR_STAGE_BONUS_COINS coins!"
             }
+            meteorLastWavePoints = points
+            meteorLastWaveCoins = waveCoins
         }
         notifyVocabularyChanged()
         return meteorRoundWon
@@ -1670,6 +1689,8 @@ class MainViewModel : ViewModel() {
         meteorShotAnimationVersion = 0
         meteorShieldRescueVersion = 0
         meteorRunScore = 0
+        meteorLastWavePoints = 0
+        meteorLastWaveCoins = 0
         meteorRewardMessage = ""
         meteorShieldCharges = 0
         meteorHintCharges = 0
@@ -1794,6 +1815,7 @@ class MainViewModel : ViewModel() {
         hasLoadedMinigameRecords = false
         hasLoadedLeaderboard = false
         latestBattleResult = null
+        lastCompletedProgressResult = null
         battleError = null
         leaderboardError = null
         petErrorMessage = null
@@ -1816,6 +1838,7 @@ class MainViewModel : ViewModel() {
         UserProgressRepository.completeProgress(zone, level, correctCount, totalQuestions) { result ->
             Handler(Looper.getMainLooper()).post {
                 result.onSuccess { res ->
+                    lastCompletedProgressResult = res
                     res.user?.let { user = it }
                     when (res.zone) {
                         "listening" -> if (res.passed) {
