@@ -9,6 +9,8 @@ router.post('/login', asyncHandler(controller.login));
 router.use(requireAdmin);
 router.get('/overview', asyncHandler(controller.overview));
 router.get('/users', asyncHandler(controller.listUsers));
+router.put('/users/:id', asyncHandler(controller.updateUser));
+router.delete('/users/:id', asyncHandler(controller.deleteUser));
 router.get('/words', asyncHandler(controller.listWords));
 router.post('/words', asyncHandler(controller.createWord));
 router.put('/words/:id', asyncHandler(controller.updateWord));

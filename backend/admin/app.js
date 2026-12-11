@@ -6,7 +6,6 @@ const pageNames = {
   overview: 'Tổng quan',
   users: 'Người chơi',
   words: 'Từ vựng',
-  vocabulary: 'Câu hỏi',
   pets: 'Quản lý Linh thú'
 };
 
@@ -62,7 +61,6 @@ function openPage(page) {
   if (page === 'overview') loadOverview();
   if (page === 'users') loadUsers();
   if (page === 'words') loadWords();
-  if (page === 'vocabulary') loadVocabulary();
   if (page === 'pets') loadPets();
 }
 
@@ -76,7 +74,6 @@ async function loadOverview() {
     const cards = [
       ['Người chơi', data.counts.users, 'Tài khoản đang hoạt động', '♙'],
       ['Từ vựng', data.counts.vocabulary_words, 'Trong từ điển theo cấp độ', '⌕'],
-      ['Câu hỏi', data.counts.questions, 'Trong ngân hàng học tập', '▤'],
       ['Thú cưng', data.counts.pets, 'Có thể mở khóa trong game', '♧'],
       ['Bài đã hoàn thành', data.counts.completions, `${data.counts.minigame_scores} lượt chơi minigame`, '☆']
     ];
@@ -120,7 +117,13 @@ async function loadUsers() {
     const body = $('#users-table');
     body.replaceChildren(...data.users.map((user) => {
       const row = document.createElement('tr');
-      const values = [user.explorer_name, user.coins, `${user.stamina}/5`, user.experience, user.trophy_points, user.completed_levels, dateText(user.created_at)];
+      const isLocked = Boolean(user.is_locked);
+      const values = [
+        user.explorer_name,
+        Number(user.coins ?? 0).toLocaleString('vi-VN'),
+        Number(user.experience ?? 0).toLocaleString('vi-VN'),
+        `${Number(user.streak_days ?? 0)} ngày`
+      ];
       values.forEach((value, index) => {
         const cell = document.createElement('td');
         if (index === 0) {
@@ -130,9 +133,79 @@ async function loadUsers() {
         } else cell.textContent = escapeText(value);
         row.append(cell);
       });
+
+      const statusCell = document.createElement('td');
+      const statusBadge = document.createElement('span');
+      statusBadge.className = `badge ${isLocked ? 'red' : 'green'}`;
+      statusBadge.textContent = isLocked ? 'Đã bị khóa' : 'Đang hoạt động';
+      statusCell.append(statusBadge);
+      row.append(statusCell);
+
+      const dateCell = document.createElement('td');
+      dateCell.textContent = dateText(user.created_at);
+      row.append(dateCell);
+
+      const actions = document.createElement('td');
+      actions.className = 'row-actions';
+      const edit = document.createElement('button');
+      edit.className = 'text-btn';
+      edit.textContent = 'Sửa';
+      edit.addEventListener('click', () => openUserDialog(user));
+
+      const lockBtn = document.createElement('button');
+      lockBtn.className = 'text-btn';
+      lockBtn.textContent = isLocked ? 'Mở khóa' : 'Khóa';
+      lockBtn.addEventListener('click', () => toggleUserLock(user));
+
+      const remove = document.createElement('button');
+      remove.className = 'text-btn danger';
+      remove.textContent = 'Xóa';
+      remove.addEventListener('click', () => deleteUser(user));
+
+      actions.append(edit, lockBtn, remove);
+      row.append(actions);
       return row;
     }));
     $('#users-empty').hidden = data.users.length > 0;
+  } catch (error) { showError(error); }
+}
+
+function openUserDialog(user) {
+  const form = $('#user-form');
+  form.reset();
+  form.elements.id.value = user.id;
+  form.elements.explorer_name.value = user.explorer_name || '';
+  form.elements.pin.value = '';
+  form.elements.coins.value = user.coins ?? 0;
+  form.elements.experience.value = user.experience ?? 0;
+  form.elements.streak_days.value = user.streak_days ?? 0;
+  form.elements.is_locked.value = String(Boolean(user.is_locked));
+  $('#user-dialog-title').textContent = `Chỉnh sửa: ${user.explorer_name}`;
+  $('#user-form-error').textContent = '';
+  $('#user-dialog').showModal();
+}
+
+async function toggleUserLock(user) {
+  const nextLocked = !Boolean(user.is_locked);
+  const actionLabel = nextLocked ? 'Khóa tài khoản' : 'Mở khóa tài khoản';
+  if (!confirm(`${actionLabel} “${user.explorer_name}”?`)) return;
+  try {
+    await api(`/users/${user.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ is_locked: nextLocked })
+    });
+    showToast(nextLocked ? `Đã khóa tài khoản ${user.explorer_name}.` : `Đã mở khóa tài khoản ${user.explorer_name}.`);
+    loadUsers();
+  } catch (error) { showError(error); }
+}
+
+async function deleteUser(user) {
+  if (!confirm(`Xóa vĩnh viễn tài khoản “${user.explorer_name}”? Hành động này không thể hoàn tác.`)) return;
+  try {
+    await api(`/users/${user.id}`, { method: 'DELETE' });
+    showToast(`Đã xóa người chơi ${user.explorer_name}.`);
+    loadUsers();
+    loadOverview();
   } catch (error) { showError(error); }
 }
 
@@ -181,44 +254,6 @@ async function loadWords() {
       return row;
     }));
     $('#words-empty').hidden = data.words.length > 0;
-  } catch (error) { showError(error); }
-}
-
-async function loadVocabulary() {
-  try {
-    const search = encodeURIComponent($('#question-search').value.trim());
-    const zone = encodeURIComponent($('#zone-filter').value);
-    const data = await api(`/vocabulary?search=${search}&zone=${zone}&limit=100`);
-    const body = $('#questions-table');
-    body.replaceChildren(...data.questions.map((question) => {
-      const row = document.createElement('tr');
-      const values = [zoneNames[question.zone], question.level, question.category, question.prompt, question.answer, question.translation];
-      values.forEach((value, index) => {
-        const cell = document.createElement('td');
-        cell.textContent = escapeText(value);
-        if (index === 0) {
-          const badge = document.createElement('span');
-          badge.className = 'badge';
-          badge.textContent = escapeText(value);
-          cell.replaceChildren(badge);
-        }
-        row.append(cell);
-      });
-      const actions = document.createElement('td');
-      actions.className = 'row-actions';
-      const edit = document.createElement('button');
-      edit.className = 'text-btn';
-      edit.textContent = 'Sửa';
-      edit.addEventListener('click', () => openQuestionDialog(question));
-      const remove = document.createElement('button');
-      remove.className = 'text-btn danger';
-      remove.textContent = 'Xóa';
-      remove.addEventListener('click', () => deleteQuestion(question));
-      actions.append(edit, remove);
-      row.append(actions);
-      return row;
-    }));
-    $('#questions-empty').hidden = data.questions.length > 0;
   } catch (error) { showError(error); }
 }
 
@@ -298,25 +333,6 @@ async function deleteWord(word) {
   } catch (error) { showError(error); }
 }
 
-function openQuestionDialog(question = null) {
-  const form = $('#question-form');
-  form.reset();
-  form.elements.id.value = question?.id || '';
-  form.elements.zone.value = question?.zone || 'listening';
-  form.elements.level.value = question?.level || 1;
-  form.elements.category.value = question?.category || '';
-  form.elements.prompt.value = question?.prompt || '';
-  form.elements.answer.value = question?.answer || '';
-  form.elements.translation.value = question?.translation || '';
-  form.elements.phonetic.value = question?.phonetic || '';
-  form.elements.choices.value = question?.choices?.join('\n') || '';
-  form.elements.audioUrl.value = question?.audio_url || '';
-  form.elements.imageUrl.value = question?.image_url || '';
-  $('#question-dialog-title').textContent = question ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi';
-  $('#question-form-error').textContent = '';
-  $('#question-dialog').showModal();
-}
-
 function updatePetPreview(src, statusText = '') {
   const preview = $('#pet-image-preview');
   const placeholder = $('#pet-image-placeholder');
@@ -385,15 +401,6 @@ function openPetDialog(pet = null) {
   $('#pet-dialog').showModal();
 }
 
-async function deleteQuestion(question) {
-  if (!confirm(`Xóa câu hỏi “${question.prompt}”?`)) return;
-  try {
-    await api(`/vocabulary/${question.id}`, { method: 'DELETE' });
-    showToast('Đã xóa câu hỏi.');
-    loadVocabulary();
-  } catch (error) { showError(error); }
-}
-
 async function deletePet(pet) {
   if (!confirm(`Xóa thú cưng “${pet.name}”? Thao tác sẽ bị từ chối nếu người chơi đang sở hữu thú cưng này.`)) return;
   try {
@@ -430,9 +437,6 @@ $('#user-search').addEventListener('input', debounce(loadUsers, 250));
 $('#word-search').addEventListener('input', debounce(loadWords, 250));
 $('#word-level-filter').addEventListener('change', loadWords);
 $('#add-word-btn').addEventListener('click', () => openWordDialog());
-$('#question-search').addEventListener('input', debounce(loadVocabulary, 250));
-$('#zone-filter').addEventListener('change', loadVocabulary);
-$('#add-question-btn').addEventListener('click', () => openQuestionDialog());
 $('#add-pet-btn').addEventListener('click', () => openPetDialog());
 document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => $(`#${button.dataset.close}`).close()));
 
@@ -458,33 +462,25 @@ $('#word-form').addEventListener('submit', async (event) => {
   } catch (error) { $('#word-form-error').textContent = error.message; }
 });
 
-$('#question-form').addEventListener('submit', async (event) => {
+$('#user-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const id = form.elements.id.value;
-  const choices = form.elements.choices.value.split(/\r?\n/).map((choice) => choice.trim()).filter(Boolean);
-  const audioUrl = form.elements.audioUrl.value.trim();
-  const imageUrl = form.elements.imageUrl.value.trim();
-  const phonetic = form.elements.phonetic.value.trim();
+  const pin = form.elements.pin.value.trim();
   const payload = {
-    zone: form.elements.zone.value,
-    level: Number(form.elements.level.value),
-    category: form.elements.category.value.trim(),
-    prompt: form.elements.prompt.value.trim(),
-    answer: form.elements.answer.value.trim(),
-    translation: form.elements.translation.value.trim(),
-    phonetic: phonetic || null,
-    choices,
-    audioUrl: audioUrl || null,
-    imageUrl: imageUrl || null
+    explorer_name: form.elements.explorer_name.value.trim(),
+    coins: Number(form.elements.coins.value || 0),
+    experience: Number(form.elements.experience.value || 0),
+    streak_days: Number(form.elements.streak_days.value || 0),
+    is_locked: form.elements.is_locked.value === 'true'
   };
+  if (pin) payload.pin = pin;
   try {
-    await api(`/vocabulary${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
-    $('#question-dialog').close();
-    showToast(id ? 'Đã cập nhật câu hỏi.' : 'Đã thêm câu hỏi.');
-    loadVocabulary();
-    loadOverview();
-  } catch (error) { $('#question-form-error').textContent = error.message; }
+    await api(`/users/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+    $('#user-dialog').close();
+    showToast('Đã cập nhật thông tin người chơi.');
+    loadUsers();
+  } catch (error) { $('#user-form-error').textContent = error.message; }
 });
 
 $('#pet-image-file').addEventListener('change', async (event) => {

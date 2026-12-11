@@ -1,6 +1,9 @@
 package com.example.englishapp.ui.screens
 
+import android.app.AlertDialog
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -8,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.englishapp.R
 import com.example.englishapp.ui.UiKit
+import com.example.englishapp.viewmodel.AuthViewModel
 
 fun LoginScreen(
     context: Context,
@@ -60,10 +64,13 @@ fun LoginScreen(
         setSubmitting(true)
         login(nameField.editText.text.toString(), pinField.editText.text.toString()) { result ->
             setSubmitting(false)
-            if (result == null) {
-                navigate("home")
-            } else {
-                errorBanner.show(result)
+            when (result) {
+                null -> navigate("home")
+                AuthViewModel.ACCOUNT_LOCKED_SIGNAL -> {
+                    errorBanner.show("🔒 Tài khoản của bạn hiện đang bị khóa. Hãy liên hệ với Admin để mở khóa.")
+                    showAccountLockedDialog(context)
+                }
+                else -> errorBanner.show(result)
             }
         }
     }
@@ -111,4 +118,37 @@ fun LoginScreen(
             setPadding(0, UiKit.dp(context, 2), 0, UiKit.dp(context, 4))
         }
     )
+}
+
+private fun showAccountLockedDialog(context: Context) {
+    val container = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(UiKit.dp(context, 24), UiKit.dp(context, 22), UiKit.dp(context, 24), UiKit.dp(context, 8))
+    }
+    container.addView(TextView(context).apply {
+        text = "🔒"
+        textSize = 40f
+        setTextColor(Color.parseColor("#DC2626"))
+        gravity = Gravity.CENTER
+    })
+    container.addView(TextView(context).apply {
+        text = "Tài khoản đã bị khóa"
+        textSize = 19f
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.parseColor("#B91C1C"))
+        gravity = Gravity.CENTER
+        setPadding(0, UiKit.dp(context, 10), 0, UiKit.dp(context, 8))
+    })
+    container.addView(TextView(context).apply {
+        text = "Tài khoản của bạn hiện đang bị khóa. Hãy liên hệ với Admin để mở khóa."
+        textSize = 14f
+        setTextColor(Color.parseColor("#1F2937"))
+        gravity = Gravity.CENTER
+    })
+
+    AlertDialog.Builder(context)
+        .setView(container)
+        .setPositiveButton("Đã hiểu", null)
+        .show()
 }

@@ -60,6 +60,14 @@ export async function login(request, response) {
     throw new HttpError(401, 'Explorer name or PIN is incorrect.', 'invalid_credentials');
   }
 
+  if (user.is_locked) {
+    throw new HttpError(
+      403,
+      'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ với Admin để được hỗ trợ.',
+      'ACCOUNT_LOCKED'
+    );
+  }
+
   const accessToken = signAccessToken(user);
   response.json({
     user: userModel.formatPublicUser(user),

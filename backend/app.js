@@ -74,6 +74,7 @@ export function createApp() {
   }));
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/vocabulary', vocabularyRoutes);
   app.use('/api/v1/users', userRoutes);
   app.use('/api/v1/progress', progressRoutes);
@@ -82,6 +83,7 @@ export function createApp() {
   app.use('/api/v1/leaderboard', leaderboardRoutes);
   app.use('/api/v1/battles', battleRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/v1/admin', adminRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

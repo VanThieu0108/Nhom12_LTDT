@@ -30,7 +30,6 @@
           <button class="nav-item active" data-page="overview"><span>◫</span>Tổng quan</button>
           <button class="nav-item" data-page="users"><span>♙</span>Người chơi</button>
           <button class="nav-item" data-page="words"><span>⌕</span>Từ vựng</button>
-          <button class="nav-item" data-page="vocabulary"><span>▤</span>Câu hỏi</button>
           <button class="nav-item" data-page="pets"><span>♧</span>Quản lý Linh thú</button>
         </nav>
         <div class="sidebar-bottom">
@@ -59,8 +58,8 @@
 
         <section id="page-users" class="page-section" hidden>
           <div class="panel">
-            <div class="panel-heading"><div><h2>Người chơi</h2><p>Tài khoản, xu, thể lực và tiến độ học tập.</p></div><input id="user-search" class="search-input" placeholder="Tìm tên người chơi..." aria-label="Tìm người chơi"></div>
-            <div class="table-wrap"><table><thead><tr><th>Người chơi</th><th>Xu</th><th>Thể lực</th><th>Kinh nghiệm</th><th>Cúp</th><th>Bài hoàn thành</th><th>Ngày tham gia</th></tr></thead><tbody id="users-table"></tbody></table></div>
+            <div class="panel-heading"><div><h2>Người chơi</h2><p>Quản lý tài khoản, chỉ số học tập và trạng thái khóa.</p></div><input id="user-search" class="search-input" placeholder="Tìm tên người chơi..." aria-label="Tìm người chơi"></div>
+            <div class="table-wrap"><table><thead><tr><th>Người chơi</th><th>Xu</th><th>Kinh nghiệm</th><th>Chuỗi học</th><th>Trạng thái</th><th>Ngày tham gia</th><th></th></tr></thead><tbody id="users-table"></tbody></table></div>
             <p id="users-empty" class="empty-state" hidden>Chưa có người chơi phù hợp.</p>
           </div>
         </section>
@@ -71,15 +70,6 @@
             <div class="toolbar"><input id="word-search" class="search-input" placeholder="Tìm từ hoặc nghĩa..." aria-label="Tìm từ vựng"><input id="word-level-filter" class="search-input" type="number" min="1" max="100" placeholder="Mọi cấp độ" aria-label="Lọc cấp độ"></div>
             <div class="table-wrap"><table><thead><tr><th>Từ tiếng Anh</th><th>Nghĩa tiếng Việt</th><th>Phiên âm</th><th>Cấp độ</th><th>Chủ đề</th><th>Âm thanh</th><th>Hình ảnh</th><th></th></tr></thead><tbody id="words-table"></tbody></table></div>
             <p id="words-empty" class="empty-state" hidden>Chưa có từ vựng phù hợp.</p>
-          </div>
-        </section>
-
-        <section id="page-vocabulary" class="page-section" hidden>
-          <div class="panel">
-            <div class="panel-heading"><div><h2>Ngân hàng câu hỏi</h2><p>Thêm và chỉnh sửa câu hỏi theo kỹ năng, cấp độ, chủ đề; nhập số lượng lớn bằng CSV qua backend.</p></div><button id="add-question-btn" class="primary-btn">＋ Thêm câu hỏi</button></div>
-            <div class="toolbar"><input id="question-search" class="search-input" placeholder="Tìm câu hỏi, đáp án..." aria-label="Tìm câu hỏi"><select id="zone-filter" aria-label="Lọc kỹ năng"><option value="">Tất cả kỹ năng</option><option value="listening">Nghe</option><option value="speaking">Nói</option><option value="reading">Đọc</option><option value="writing">Viết</option></select></div>
-            <div class="table-wrap"><table><thead><tr><th>Kỹ năng</th><th>Cấp độ</th><th>Chủ đề</th><th>Câu hỏi</th><th>Đáp án</th><th>Nghĩa</th><th></th></tr></thead><tbody id="questions-table"></tbody></table></div>
-            <p id="questions-empty" class="empty-state" hidden>Chưa có câu hỏi phù hợp.</p>
           </div>
         </section>
 
@@ -111,24 +101,23 @@
       </form>
     </dialog>
 
-    <dialog id="question-dialog" class="edit-dialog">
-      <form id="question-form">
-        <div class="dialog-heading"><div><p class="eyebrow">NGÂN HÀNG HỌC TẬP</p><h2 id="question-dialog-title">Thêm câu hỏi</h2></div><button type="button" class="icon-btn" data-close="question-dialog" aria-label="Đóng">×</button></div>
+    <dialog id="user-dialog" class="edit-dialog">
+      <form id="user-form">
+        <div class="dialog-heading"><div><p class="eyebrow">QUẢN LÝ TÀI KHOẢN</p><h2 id="user-dialog-title">Chỉnh sửa người chơi</h2></div><button type="button" class="icon-btn" data-close="user-dialog" aria-label="Đóng">×</button></div>
         <input name="id" type="hidden">
         <div class="form-grid">
-          <label>Kỹ năng<select name="zone" required><option value="listening">Nghe</option><option value="speaking">Nói</option><option value="reading">Đọc</option><option value="writing">Viết</option></select></label>
-          <label>Cấp độ<input name="level" type="number" min="1" max="100" value="1" required></label>
-          <label>Chủ đề<input name="category" maxlength="50" placeholder="Animals" required></label>
-          <label class="full-field">Câu hỏi / gợi ý<input name="prompt" maxlength="500" required></label>
-          <label>Đáp án tiếng Anh<input name="answer" maxlength="100" required></label>
-          <label>Nghĩa tiếng Việt<input name="translation" maxlength="100" required></label>
-          <label>Phiên âm IPA (không bắt buộc)<input name="phonetic" maxlength="100" placeholder="/ˈæp.əl/"></label>
-          <label class="full-field">Lựa chọn (mỗi dòng một đáp án)<textarea name="choices" rows="4" required></textarea></label>
-          <label class="full-field">Đường dẫn âm thanh (không bắt buộc)<input name="audioUrl" type="url" maxlength="2048"></label>
-          <label class="full-field">Đường dẫn hình ảnh (không bắt buộc)<input name="imageUrl" type="url" maxlength="2048"></label>
+          <label class="full-field">Tên đăng nhập (Username)<input name="explorer_name" maxlength="32" required></label>
+          <div class="full-field readonly-note">
+            <strong>Trạng thái mật khẩu / PIN:</strong> Đang được mã hóa an toàn (Hash), không thể giải mã ngược. Bạn có thể nhập mã PIN mới bên dưới để đặt lại cho người chơi.
+          </div>
+          <label class="full-field">Đặt lại mã PIN mới (4–12 chữ số, để trống nếu giữ nguyên)<input name="pin" type="password" inputmode="numeric" pattern="\d{4,12}" maxlength="12" placeholder="Nhập PIN mới (tùy chọn)"></label>
+          <label>Xu (Coins)<input name="coins" type="number" min="0" max="1000000000" required></label>
+          <label>Kinh nghiệm (XP)<input name="experience" type="number" min="0" max="1000000000" required></label>
+          <label>Chuỗi học (Ngày)<input name="streak_days" type="number" min="0" max="100000" required></label>
+          <label>Trạng thái tài khoản<select name="is_locked"><option value="false">Đang hoạt động</option><option value="true">Đã bị khóa</option></select></label>
         </div>
-        <p id="question-form-error" class="error-text" role="alert"></p>
-        <div class="dialog-actions"><button type="button" class="secondary-btn" data-close="question-dialog">Hủy</button><button type="submit" class="primary-btn">Lưu câu hỏi</button></div>
+        <p id="user-form-error" class="error-text" role="alert"></p>
+        <div class="dialog-actions"><button type="button" class="secondary-btn" data-close="user-dialog">Hủy</button><button type="submit" class="primary-btn">Lưu thay đổi</button></div>
       </form>
     </dialog>
 

@@ -37,7 +37,8 @@ export async function findByName(client, normalizedName) {
   const result = await queryWith(client,
     `SELECT id, explorer_name, explorer_name_normalized, pin_hash,
             coins, stamina, experience, trophy_points,
-            words_learned, streak_days, perfect_scores
+            words_learned, streak_days, perfect_scores,
+            COALESCE(is_locked, FALSE) AS is_locked
      FROM users
      WHERE explorer_name_normalized = $1 AND deleted_at IS NULL`,
     [normalizedName]
