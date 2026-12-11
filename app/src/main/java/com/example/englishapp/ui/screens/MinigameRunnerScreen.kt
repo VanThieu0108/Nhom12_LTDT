@@ -1085,8 +1085,11 @@ private class RunnerTrackView(
 
         gateBorderPaint.strokeWidth = (3f * density * relScale).coerceAtLeast(1.2f * density)
 
-        val showText = boardW >= 42f * density && tGate >= 0.08f
-        val baseTextSize = (16f * density * relScale).coerceAtLeast(8f * density)
+        val showText = boardW >= 24f * density && tGate >= 0.025f
+        val baseTextSize = (16f * density * relScale).coerceIn(
+            9f * density,
+            16f * density
+        )
 
         for (lane in 0 until 3) {
             val laneCenterX = centerX + (lane - 1f) * laneW
