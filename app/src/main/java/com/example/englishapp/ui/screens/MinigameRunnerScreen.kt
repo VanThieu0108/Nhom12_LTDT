@@ -21,6 +21,10 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.englishapp.R
+import com.example.englishapp.ui.CompletionPopup
+import com.example.englishapp.ui.CompletionPopupAction
+import com.example.englishapp.ui.CompletionPopupConfig
+import com.example.englishapp.ui.RewardStat
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 import com.example.englishapp.viewmodel.RunnerQuestion
@@ -41,6 +45,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
     var runnerScore = 0
     var runnerCombo = 0
     var runnerDistance = 0
+    var runnerCorrectGates = 0
 
     if (viewModel.isVocabularyLoading) {
         page.addView(UiKit.topBar(context, "🐦 Vocabulary Run", "‹ Quit", { navigate("arcade") }))
@@ -292,6 +297,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
                 val correct = reachedLane == question.correctLane
                 if (correct) {
                     runnerCombo += 1
+                    runnerCorrectGates += 1
                     val comboBonus = if (runnerCombo >= 3) ((runnerCombo - 1) / 3 + 1) * 5 else 0
                     runnerScore += 10 + comboBonus
                     trackView.showAnswerFeedback(true)
@@ -306,8 +312,72 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
                 if (runnerLives == 0) {
                     trackView.stopLoop()
                     finalScoreText.text = "Điểm: $runnerScore"
-                    gameOverCard.visibility = View.VISIBLE
+                    gameOverCard.visibility = View.GONE
                     viewModel.saveRunnerProgressOnExit(runnerScore, runnerDistance)
+                    CompletionPopup.show(
+                        context,
+                        CompletionPopupConfig(
+                            key = "runner:gameover:$runnerScore:$runnerDistance",
+                            badgeIcon = if (runnerScore > 0) "🏆" else "🏁",
+                            title = if (runnerScore > 0) "Hoàn thành xuất sắc!" else "Kết thúc ván chơi!",
+                            subtitle = "Vocabulary Run",
+                            accentStartColor = UiKit.color(context, R.color.zone_green),
+                            accentEndColor = UiKit.color(context, R.color.zone_green_end),
+                            rewards = listOf(
+                                RewardStat(
+                                    "⭐",
+                                    "Điểm đạt được",
+                                    "$runnerScore Điểm",
+                                    CompletionPopup.TILE_GOLD_BG,
+                                    CompletionPopup.TILE_GOLD_TEXT
+                                ),
+                                RewardStat(
+                                    "🏃",
+                                    "Quãng đường",
+                                    "$runnerDistance m",
+                                    CompletionPopup.TILE_BLUE_BG,
+                                    CompletionPopup.TILE_BLUE_TEXT
+                                ),
+                                RewardStat(
+                                    "✅",
+                                    "Cổng chính xác",
+                                    "$runnerCorrectGates cổng",
+                                    CompletionPopup.TILE_GREEN_BG,
+                                    CompletionPopup.TILE_GREEN_TEXT
+                                )
+                            ),
+                            primaryAction = CompletionPopupAction(
+                                label = "Chơi lại 🔁",
+                                startColor = UiKit.color(context, R.color.zone_green),
+                                endColor = UiKit.color(context, R.color.zone_green_end),
+                                textColor = Color.WHITE
+                            ) {
+                                runnerLives = 3
+                                runnerScore = 0
+                                runnerCombo = 0
+                                runnerDistance = 0
+                                runnerCorrectGates = 0
+                                scorePill.text = "⭐ 0"
+                                livesPill.text = "❤️".repeat(3)
+                                finalScoreText.text = "Điểm: 0"
+                                gameOverCard.visibility = View.GONE
+                                activeLaneIndex = 1
+                                refreshWordChipsHighlight()
+                                currentQuestion = questionGenerator.nextQuestion()
+                                applyQuestionToHud(currentQuestion)
+                                trackView.resetRun()
+                            },
+                            secondaryAction = CompletionPopupAction(
+                                label = "Quay về",
+                                startColor = UiKit.color(context, R.color.zone_blue),
+                                endColor = UiKit.color(context, R.color.zone_blue_end),
+                                isSecondary = true
+                            ) {
+                                viewModel.saveRunnerProgressOnExit(runnerScore, runnerDistance)
+                                navigate("arcade")
+                            }
+                        )
+                    )
                 } else {
                     currentQuestion = questionGenerator.nextQuestion()
                     applyQuestionToHud(currentQuestion)
@@ -445,6 +515,7 @@ fun MinigameRunnerScreen(context: Context, viewModel: MainViewModel, navigate: (
 
         override fun onViewDetachedFromWindow(v: View) {
             trackView.stopLoop()
+            CompletionPopup.dismissFor(context)
             viewModel.saveRunnerProgressOnExit(runnerScore, runnerDistance)
             if (hostActivity != null && !hostActivity.isChangingConfigurations) {
                 hostActivity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

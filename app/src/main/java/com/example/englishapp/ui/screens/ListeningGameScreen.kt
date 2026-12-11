@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.example.englishapp.R
+import com.example.englishapp.ui.CompletionPopup
 import com.example.englishapp.ui.UiKit
 import com.example.englishapp.viewmodel.MainViewModel
 import java.util.Locale
@@ -267,5 +268,37 @@ fun ListeningGameScreen(context: Context, viewModel: MainViewModel, navigate: (S
             page.addView(UiKit.text(context, "⭐ ${viewModel.score} points · ${viewModel.vocabularyMessage}", 12, UiKit.textMuted(context), true, Gravity.CENTER))
         }
     }
-    return UiKit.scrollContent(context, page)
+    val rootScroll = UiKit.scrollContent(context, page)
+    if (viewModel.isListeningLessonReady && viewModel.isListeningLessonComplete) {
+        val level = viewModel.selectedListeningLevel
+        val reward = viewModel.lastCompletedProgressResult
+            ?.takeIf { it.zone == "listening" && it.level == level }
+        CompletionPopup.attachLessonCompletion(
+            hostView = rootScroll,
+            context = context,
+            zoneKey = "listening",
+            zoneTitle = "Listening",
+            level = level,
+            maxLevel = MainViewModel.LISTENING_LEVEL_COUNT,
+            unlockedLevel = viewModel.unlockedListeningLevel,
+            correctCount = viewModel.listeningCorrectCount,
+            totalQuestions = MainViewModel.LISTENING_QUESTIONS_PER_LEVEL,
+            requiredCorrect = MainViewModel.LISTENING_REQUIRED_CORRECT,
+            passed = viewModel.wasListeningAttemptPassed,
+            pointsPerCorrect = 10,
+            reward = reward,
+            accentStartColor = UiKit.color(context, R.color.zone_blue),
+            accentEndColor = UiKit.color(context, R.color.zone_blue_end),
+            onContinueNext = {
+                viewModel.selectListeningLevel(viewModel.unlockedListeningLevel)
+                navigate("map:Listening")
+            },
+            onRetry = {
+                viewModel.startListeningLesson()
+                navigate("listening")
+            },
+            onBackToMap = { navigate("map:Listening") }
+        )
+    }
+    return rootScroll
 }
