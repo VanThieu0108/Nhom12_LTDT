@@ -258,6 +258,8 @@ class MainViewModel : ViewModel() {
         private set
     var isSpeakingQuestionAnswered = false
         private set
+    var isSpeakingQuestionSkipped = false
+        private set
     val speakingDifficultyDescription: String
         get() = when (selectedSpeakingLevel) {
             in 1..10 -> "Short, familiar words and clear sounds"
@@ -427,6 +429,7 @@ class MainViewModel : ViewModel() {
         isSpeakingLessonComplete = false
         wasSpeakingAttemptPassed = false
         isSpeakingQuestionAnswered = false
+        isSpeakingQuestionSkipped = false
         speakingQuestionCount = 0
         speakingCorrectCount = 0
         activeWordIndex = 0
@@ -482,6 +485,7 @@ class MainViewModel : ViewModel() {
         if (activeWordIndex < words.lastIndex) {
             activeWordIndex += 1
             isSpeakingQuestionAnswered = false
+            isSpeakingQuestionSkipped = false
             feedback = ""
             notifyVocabularyChanged()
             return
@@ -1193,12 +1197,23 @@ class MainViewModel : ViewModel() {
     fun markSpeakingSuccess() {
         if (!isSpeakingLessonReady || isSpeakingLessonComplete || isSpeakingQuestionAnswered) return
         isSpeakingQuestionAnswered = true
+        isSpeakingQuestionSkipped = false
         speakingQuestionCount += 1
         speakingCorrectCount += 1
         selectedAnswer = null
         score += 10
         user = user.copy(coins = user.coins + 5)
         feedback = "Speaking practice recorded!"
+    }
+
+    fun markSpeakingSkipped() {
+        if (!isSpeakingLessonReady || isSpeakingLessonComplete || isSpeakingQuestionAnswered) return
+        isSpeakingQuestionAnswered = true
+        isSpeakingQuestionSkipped = true
+        speakingQuestionCount += 1
+        selectedAnswer = null
+        feedback = "This prompt was skipped and was not counted as practiced."
+        notifyVocabularyChanged()
     }
 
     fun selectLetter(letter: Char) {
