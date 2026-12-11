@@ -2038,24 +2038,38 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    var selectedLeaderboardCategory: com.example.englishapp.model.LeaderboardCategory =
+        com.example.englishapp.model.LeaderboardCategory.STREAK
+    var currentUserLeaderboardRank: com.example.englishapp.model.LeaderboardPlayer? = null
+
     fun ensureLeaderboardLoaded() {
         if (hasLoadedLeaderboard || isLeaderboardLoading) return
-        loadLeaderboard()
+        loadLeaderboard(selectedLeaderboardCategory)
     }
 
-    fun loadLeaderboard() {
+    fun selectLeaderboardCategory(category: com.example.englishapp.model.LeaderboardCategory) {
+        if (selectedLeaderboardCategory == category && hasLoadedLeaderboard && !isLeaderboardLoading) return
+        selectedLeaderboardCategory = category
+        loadLeaderboard(category)
+    }
+
+    fun loadLeaderboard(
+        category: com.example.englishapp.model.LeaderboardCategory = selectedLeaderboardCategory
+    ) {
+        selectedLeaderboardCategory = category
         isLeaderboardLoading = true
         leaderboardError = null
-        ArenaRepository.fetchLeaderboard(20) { result ->
+        notifyVocabularyChanged()
+        com.example.englishapp.data.LeaderboardRepository.fetchLeaderboard(category, 10) { result ->
             Handler(Looper.getMainLooper()).post {
                 isLeaderboardLoading = false
                 result.onSuccess { snapshot ->
                     hasLoadedLeaderboard = true
-                    leaderboardPlayers = snapshot.players
-                    user = user.copy(
-                        rank = snapshot.myRank ?: user.rank,
-                        trophyPoints = snapshot.myTrophyPoints ?: user.trophyPoints
-                    )
+                    leaderboardPlayers = snapshot.topUsers
+                    currentUserLeaderboardRank = snapshot.currentUserRank
+                    if (snapshot.currentUserRank != null) {
+                        user = user.copy(rank = snapshot.currentUserRank.rank)
+                    }
                 }.onFailure { error ->
                     leaderboardError = error.message
                     Log.w(TAG, "Failed to fetch leaderboard", error)

@@ -10,29 +10,12 @@ import java.util.concurrent.Executors
 object ArenaRepository {
     private val executor = Executors.newSingleThreadExecutor()
 
-    fun fetchLeaderboard(limit: Int = 20, callback: (Result<LeaderboardSnapshot>) -> Unit) {
-        executor.execute {
-            callback(runCatching {
-                val json = ApiClient.get("/api/v1/leaderboard?limit=$limit")
-                val arr = json.getJSONArray("players")
-                val players = (0 until arr.length()).map { i ->
-                    val row = arr.getJSONObject(i)
-                    LeaderboardPlayer(
-                        id = row.getString("id"),
-                        explorerName = row.getString("explorerName"),
-                        level = row.optInt("level", 1),
-                        experience = row.optInt("experience", 0),
-                        trophyPoints = row.optInt("trophyPoints", 0),
-                        wordsLearned = row.optInt("wordsLearned", 0),
-                        streakDays = row.optInt("streakDays", 0),
-                        rank = row.optInt("rank", i + 1)
-                    )
-                }
-                val myRank = if (json.isNull("rank")) null else json.optInt("rank")
-                val myTrophies = if (json.isNull("trophyPoints")) null else json.optInt("trophyPoints")
-                LeaderboardSnapshot(players = players, myRank = myRank, myTrophyPoints = myTrophies)
-            })
-        }
+    fun fetchLeaderboard(
+        category: com.example.englishapp.model.LeaderboardCategory = com.example.englishapp.model.LeaderboardCategory.STREAK,
+        limit: Int = 10,
+        callback: (Result<LeaderboardSnapshot>) -> Unit
+    ) {
+        LeaderboardRepository.fetchLeaderboard(category, limit, callback)
     }
 
     fun quickMatch(
